@@ -43,3 +43,21 @@
   1. `turnback-deterministic-core`
   2. `turnback-aws-guardrails`
   3. `turnback-alpine-ui`
+
+## 2026-12-17 — Step 1 Contracts & Deterministic Core Decisions
+
+### 5. Single 22-Checkpoint Open-Meteo Batch Verified
+
+- **Verification:** `scripts/smoke-open-meteo.ts` fetches all 5 Himalayan corridors (**22 checkpoints**) in a single `/v1/forecast` HTTP call (`past_days=2`, `forecast_days=3`, `timezone=Asia/Kolkata`), yielding **26,400** data points with **0 nulls**.
+- **Resilience:** Retains automatic per-corridor chunked fallback in `smoke-open-meteo.ts` if a future multi-location request hits URL/HTTP limits.
+
+### 6. Deterministic Risk Regimes, Vehicle Matrix & Safe Alternative Window
+
+- **Three Surface Regimes (`packages/core/src/blackIceEngine.ts`):**
+  - `MELT_REFREEZE_BLACK_ICE`: Prior 24h daytime thaw (`> 0.5°C`) + moisture/snowpack followed by surface refreeze (`<= 0.5°C`).
+  - `HARD_SNOWPACK_ICE`: Persistent sub-zero surface (`soilTemperature0cm <= -3.0°C`) with snowpack (`snowDepthM >= 0.02` or prior 36h `snowfallCm >= 0.5`), preventing false `GO` readings on high-altitude cold packs (e.g., Sissu at `-17.5°C` / `-22.5°C`).
+  - `DRY`: Dry-cold control (`0` snowfall and `< 0.2 mm` precip in prior 48h, `snowDepthM < 0.005`, `visibilityM >= 5000`) capped strictly below `CAUTION` (`<= 22`).
+- **Monotonic Vehicle Thresholds (`packages/core/src/turnBackClock.ts`):**
+  - `2WD_HATCH` (`28 / 50 / 74`), `2WD_SUV` (`34 / 58 / 78`), `AWD_4X4` (`40 / 68 / 82`).
+  - `snowChains: true` shifts the `4X4_ONLY` threshold by `+8` while never overriding `ROAD_BLOCKED` or `riskScore >= 82`.
+- **`findSafeAlternative` Preference:** Prefers the highest lower-elevation checkpoint remaining `GO`/`CAUTION` through the full remaining evaluation window (`departHourIst .. 22:00 IST`) before falling back to checkpoints only safe at departure.

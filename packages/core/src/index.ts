@@ -1,2 +1,7 @@
-// Placeholder entry point — deterministic engine will be implemented in Step 1.
-export const CORE_WORKSPACE_READY = true;
+export * from './corridors.js';
+export * from './openMeteoParser.js';
+export * from './blackIceEngine.js';
+export * from './reportDecay.js';
+export * from './turnBackClock.js';
+export * from './evaluateCorridor.js';
+export * from './fixtures/dec6AtalReplay.js';

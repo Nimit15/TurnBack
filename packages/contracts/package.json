@@ -9,5 +9,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc --emitDeclarationOnly --outDir dist"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
   }
 }
