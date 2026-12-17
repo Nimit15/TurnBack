@@ -10,7 +10,7 @@ import type {
 } from './types';
 
 export const API_BASE_URL =
-  process.env['NEXT_PUBLIC_API_BASE_URL']?.replace(/\/+$/, '') || 'http://localhost:4000';
+  process.env['NEXT_PUBLIC_API_BASE_URL']?.trim().replace(/\/+$/, '') || '/api';
 
 const CACHE_PREFIX = 'turnback:eval-cache:v1:';
 
@@ -142,6 +142,33 @@ export function buildReportFeedback(res: {
       outcome,
       idempotencyKeyPreview: res.key.slice(0, 22),
       reportId: res.data.report.reportId,
+      atIso: new Date().toISOString(),
+    },
+  };
+}
+
+export function buildEvaluationTelemetry(
+  corridorId: string,
+  mode: DemoMode,
+  data: EvaluateApiResponse,
+  latencyMs: number,
+) {
+  return {
+    lastEndpoint: `GET /corridors/${corridorId}/evaluate?mode=${mode}`,
+    lastLatencyMs: latencyMs,
+    storageBackend: data.meta.storageBackend,
+    cacheAgeMinutes: data.meta.cacheAgeMinutes,
+  };
+}
+
+export function buildReportErrorState(err: unknown, key: string) {
+  const statusCode = err instanceof ApiHttpError ? err.statusCode : 500;
+  return {
+    feedback: err instanceof Error ? `HTTP ${statusCode}: ${err.message}` : 'Report failed',
+    lastReportAction: {
+      statusCode,
+      outcome: statusCode === 429 ? ('429 RATE_LIMITED' as const) : ('ERROR' as const),
+      idempotencyKeyPreview: key.slice(0, 22),
       atIso: new Date().toISOString(),
     },
   };

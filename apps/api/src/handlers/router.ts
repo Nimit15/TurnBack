@@ -42,3 +42,5 @@ export async function handleApiRequest(
 
   return errorResponse(404, 'route_not_found', `No route matches ${method} ${path}`);
 }
+
+export const routeApiRequest = handleApiRequest;

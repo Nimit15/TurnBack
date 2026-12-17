@@ -27,10 +27,22 @@ const EvaluateQuerySchema = z.object({
     .transform((val) => val === 'true' || val === '1'),
   departHour: z
     .string()
-    .regex(/^(\d{4}-\d{2}-\d{2}T\d{2}:00|\d{2}:00)$/, 'Expected HH:00 or YYYY-MM-DDTHH:00')
+    .regex(
+      /^(\d{4}-\d{2}-\d{2}T\d{2}:00|\d{2}:00|\d{1,2})$/,
+      'Expected H, HH, HH:00, or YYYY-MM-DDTHH:00',
+    )
     .optional(),
   mode: EvaluationModeSchema.default('live'),
 });
+
+function normalizeHourPart(raw: string): string {
+  if (/^\d{1,2}$/.test(raw)) {
+    const h = Number(raw);
+    const clamped = Math.max(0, Math.min(23, h));
+    return `${String(clamped).padStart(2, '0')}:00`;
+  }
+  return raw.length === 5 ? raw : raw.slice(11, 16);
+}
 
 function resolveDepartHour(
   rawDepartHour: string | undefined,
@@ -41,8 +53,7 @@ function resolveDepartHour(
     if (!rawDepartHour) {
       return '2026-12-06T09:00';
     }
-    const hhmm = rawDepartHour.length === 5 ? rawDepartHour : rawDepartHour.slice(11, 16);
-    return `2026-12-06T${hhmm}`;
+    return `2026-12-06T${normalizeHourPart(rawDepartHour)}`;
   }
 
   const { dateIst, hourInt } = toIstDateParts(now);
@@ -50,8 +61,8 @@ function resolveDepartHour(
     const clampedHour = Math.max(6, Math.min(18, hourInt));
     return `${dateIst}T${String(clampedHour).padStart(2, '0')}:00`;
   }
-  if (rawDepartHour.length === 5) {
-    return `${dateIst}T${rawDepartHour}`;
+  if (/^\d{1,2}$/.test(rawDepartHour) || rawDepartHour.length === 5) {
+    return `${dateIst}T${normalizeHourPart(rawDepartHour)}`;
   }
   return rawDepartHour;
 }

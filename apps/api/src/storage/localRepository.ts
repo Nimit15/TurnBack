@@ -1,4 +1,4 @@
-import type { CorridorWeatherSnapshot, FieldReport } from '@turnback/contracts';
+import type { CorridorWeatherSnapshot, FieldReport, StorageBackend } from '@turnback/contracts';
 import type { PutReportResult, RateLimitResult, StorageRepository } from './repository.js';
 
 interface SnapshotEntry {
@@ -26,12 +26,16 @@ function currentEpochSec(override?: number): number {
 }
 
 export class LocalStorageRepository implements StorageRepository {
-  readonly backend = 'LOCAL_DEV' as const;
+  readonly backend: StorageBackend;
 
   private readonly snapshots = new Map<string, SnapshotEntry>();
   private readonly reportsByCorridor = new Map<string, ReportEntry[]>();
   private readonly idempotencyIndex = new Map<string, ReportEntry>();
   private readonly rateLimits = new Map<string, RateLimitEntry>();
+
+  constructor(backend: StorageBackend = 'LOCAL_DEV') {
+    this.backend = backend;
+  }
 
   async getLatestSnapshot(
     corridorId: string,

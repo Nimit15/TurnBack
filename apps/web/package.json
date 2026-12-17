@@ -10,6 +10,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@turnback/advisor": "*",
+    "@turnback/api": "*",
     "@turnback/contracts": "*",
     "@turnback/core": "*",
     "@types/three": "^0.187.0",
@@ -18,7 +20,8 @@
     "next": "^15.3.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.0.0",

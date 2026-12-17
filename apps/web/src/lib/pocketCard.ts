@@ -91,7 +91,19 @@ export function buildPocketCardHtml(
   th, td { text-align:left; padding:8px 6px; border-bottom:1px solid #1E2936; }
   th { color:#94A3B8; font-size:11px; text-transform:uppercase; }
   .footer { margin-top:14px; font-size:11px; color:#94A3B8; border-top:1px solid #263241; padding-top:10px; }
-  @media print { body { background:#fff; color:#111; } .card { background:#fff; border-color:#ccc; } }
+  @media print {
+    @page { margin: 12mm; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { margin:0; padding:0; background:#fff; color:#111827; }
+    .card { max-width:none; background:#fff; border:1px solid #cbd5e1; box-shadow:none; break-inside:avoid; }
+    .hero { border-bottom-color:#cbd5e1; }
+    .box { background:#f8fafc; color:#111827; border-color:#cbd5e1; break-inside:avoid; }
+    .banner { background:#fef3c7; color:#78350f; border-color:#d97706; break-inside:avoid; }
+    th { color:#334155; border-bottom-color:#94a3b8; }
+    td { color:#111827; border-bottom-color:#e2e8f0; }
+    tr { break-inside:avoid; }
+    small, .footer { color:#475569 !important; border-top-color:#cbd5e1; }
+  }
 </style>
 </head>
 <body>

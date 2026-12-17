@@ -25,3 +25,6 @@ export const SurfaceHazardSchema = z.enum([
   'HEAVY_SNOW_LOW_VIS',
 ]);
 export type SurfaceHazard = z.infer<typeof SurfaceHazardSchema>;
+
+export const StorageBackendSchema = z.enum(['LOCAL_DEV', 'SERVERLESS_MEMORY', 'DYNAMODB']);
+export type StorageBackend = z.infer<typeof StorageBackendSchema>;

@@ -128,3 +128,18 @@
 
 - **3D Scene & Atmosphere:** Added dynamic `0°C` vertex snowcap shading (`updateTerrainSnowcapColors` in `buildCorridorTerrain.ts`), pulsing 3D Turn-Back Halo Ring (`createTurnBackHalo` in `terrainAtmosphere.ts`), 3 eased camera presets (`Overview`, `Freeze Line`, `Summit` in `terrainOrbit.ts`), and visibility/snowfall-reactive fog & snow drift (`terrainSceneLoop.ts`), while keeping `MountainPass3D.tsx` and all source modules under 250 lines.
 - **Heatmap Timeline Scrubber:** Added a 17-segment (`06:00–22:00 IST`) hourly verdict gradient strip behind the range slider plus a vertical **Turn-Back** hour marker in `TimeScrubberDock.tsx`, and locked the desktop shell (`lg:h-screen lg:overflow-hidden`) so the 3D canvas, controls, heatmap scrubber, and Cedar Safety Gate rail fit cleanly in a single `1440×900` frame (`docs/screenshots/step4-desktop.png`, `docs/screenshots/step4-mobile.png`).
+
+## 2026-12-17 — Step 5 Unified Next.js API Bridge, Shareable URLs & Verification Decisions
+
+### 17. Removal of `output: "export"` for Full-Stack Same-Origin `/api/[...path]`
+
+- **Decision:** Removed `output: "export"` from `apps/web/next.config.ts` and added a Node.js App Router catch-all route handler (`apps/web/src/app/api/[...path]/route.ts`) backed by `apps/web/src/lib/serverRuntime.ts` wrapping `@turnback/api`'s `routeApiRequest`.
+- **Rationale:** Enables zero-config single-origin deployment on Vercel Hobby (frontend + live Open-Meteo ingestor + AWS Strands + `@cedar-policy/cedar-wasm` runtime) without maintaining a separate backend host, while `NEXT_PUBLIC_API_BASE_URL` remains an optional override for external AWS API Gateway deployments (`docs/DEPLOYMENT.md`).
+- **Bundle & Policy Resilience:** Configured `serverExternalPackages: ["@cedar-policy/cedar-wasm", "@strands-agents/sdk"]`, `outputFileTracingRoot`, and `outputFileTracingIncludes` (`../../policies/turnback.cedar`), alongside a unit-tested `EMBEDDED_TURNBACK_CEDAR_POLICY` fallback in `packages/advisor/src/cedarPolicyFallback.ts` (avoiding `import.meta.url` so `infra/` CJS esbuild bundling remains clean).
+- **Honest Serverless Storage Labeling:** Extended `StorageBackend` in `@turnback/contracts` to `'LOCAL_DEV' | 'SERVERLESS_MEMORY' | 'DYNAMODB'`; `serverRuntime.ts` reports `'SERVERLESS_MEMORY'` when `VERCEL=1` and `'LOCAL_DEV'` locally.
+
+### 18. Shareable Trip URLs, Print-Ready Pocket Card & 8-Stage `verify:full`
+
+- **Shareable Trip Query Params:** Added Zod-validated URL hydration (`corridor`, `mode`, `vehicle`, `chains`, `depart` supporting both `9` and `09:00`) in `apps/web/src/lib/tripQueryParams.ts` and `useTurnBackController.ts` (post-mount hydration to prevent SSR mismatch, synced via `window.history.replaceState`) plus a 1-click `Copy Link` button in `TopNavBar.tsx`.
+- **Print-Ready Offline Pocket Card:** Added `@media print` paper/PDF styling in `apps/web/src/lib/pocketCard.ts`.
+- **Judge-Proof Verification (`scripts/verify.ts`):** Added `npm run verify:full` running typecheck, lint, format check, `106` Vitest tests, live 22-checkpoint Open-Meteo smoke check, workspace + Next.js build, `cdk synth`, and optional live HTTP checks (`VERIFY_BASE_URL`) including 3-way parallel `POST /reports` idempotency (`1×201 + 2×200`) and live AWS Cedar `FORBID` + `PERMIT` assertions.

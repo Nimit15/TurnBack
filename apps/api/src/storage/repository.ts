@@ -1,6 +1,6 @@
-import type { CorridorWeatherSnapshot, FieldReport } from '@turnback/contracts';
+import type { CorridorWeatherSnapshot, FieldReport, StorageBackend } from '@turnback/contracts';
 
-export type StorageBackend = 'LOCAL_DEV' | 'DYNAMODB';
+export type { StorageBackend };
 
 export interface PutReportResult {
   created: boolean;

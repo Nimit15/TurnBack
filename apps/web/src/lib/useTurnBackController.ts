@@ -4,31 +4,24 @@ import type { CorridorDefinition, ReportType, VehicleClass } from '@turnback/con
 import { CORRIDORS } from '@turnback/core';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ApiHttpError,
+  buildEvaluationTelemetry,
+  buildReportErrorState,
   buildReportFeedback,
   fetchCorridorEvaluation,
   fetchCorridors,
   loadEvaluationFromCache,
   submitFieldReport,
 } from '../lib/apiClient';
-import type {
-  CorridorSummaryItem,
-  DemoMode,
-  EvaluateApiResponse,
-  InspectorTelemetry,
-  Language,
+import { getDefaultCheckpointId } from '../lib/tripQueryParams';
+import {
+  INITIAL_INSPECTOR_TELEMETRY,
+  type CorridorSummaryItem,
+  type DemoMode,
+  type EvaluateApiResponse,
+  type InspectorTelemetry,
+  type Language,
 } from '../lib/types';
-
-const INITIAL_TELEMETRY: InspectorTelemetry = {
-  lastEndpoint: 'GET /corridors/manali-sissu/evaluate',
-  lastLatencyMs: null,
-  storageBackend: 'LOCAL_DEV',
-  cacheAgeMinutes: null,
-  lastReportAction: null,
-  lastAdvisorAudit: [],
-  lastAdvisorMode: null,
-  lastAdvisorEngine: null,
-};
+import { usePlaybackAndConnectivity, useTripUrlSync } from '../lib/useTurnBackEffects';
 
 export function useTurnBackController() {
   const corridors: readonly CorridorDefinition[] = CORRIDORS;
@@ -41,7 +34,7 @@ export function useTurnBackController() {
   const [departHour, setDepartHour] = useState<string>('09:00');
   const [selectedHourIdx, setSelectedHourIdx] = useState<number>(3);
   const [selectedCheckpointId, setSelectedCheckpointId] = useState<string>(
-    corridors[0]!.checkpoints[corridors[0]!.checkpoints.length - 1]!.id,
+    getDefaultCheckpointId(corridors, corridors[0]!.id),
   );
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [evaluation, setEvaluation] = useState<EvaluateApiResponse | null>(null);
@@ -52,7 +45,25 @@ export function useTurnBackController() {
   const [isSubmittingReport, setIsSubmittingReport] = useState<boolean>(false);
   const [lastIdempotencyKey, setLastIdempotencyKey] = useState<string | null>(null);
   const [lastSubmitFeedback, setLastSubmitFeedback] = useState<string | null>(null);
-  const [telemetry, setTelemetry] = useState<InspectorTelemetry>(INITIAL_TELEMETRY);
+  const [telemetry, setTelemetry] = useState<InspectorTelemetry>(INITIAL_INSPECTOR_TELEMETRY);
+  const [urlHydrated, setUrlHydrated] = useState<boolean>(false);
+
+  useTripUrlSync({
+    corridors,
+    urlHydrated,
+    setUrlHydrated,
+    selectedCorridorId,
+    setSelectedCorridorId,
+    setSelectedCheckpointId,
+    demoMode,
+    setDemoMode,
+    vehicle,
+    setVehicle,
+    snowChains,
+    setSnowChains,
+    departHour,
+    setDepartHour,
+  });
 
   const activeCorridor = useMemo(
     () => corridors.find((c) => c.id === selectedCorridorId) ?? corridors[0]!,
@@ -73,28 +84,25 @@ export function useTurnBackController() {
       setEvaluation(data);
       setIsOffline(false);
       setHasOfflineCache(true);
-      setTelemetry((prev) => ({
-        ...prev,
-        lastEndpoint: `GET /corridors/${selectedCorridorId}/evaluate?mode=${demoMode}`,
-        lastLatencyMs: latencyMs,
-        storageBackend: data.meta.storageBackend,
-        cacheAgeMinutes: data.meta.cacheAgeMinutes,
+      setTelemetry((p) => ({
+        ...p,
+        ...buildEvaluationTelemetry(selectedCorridorId, demoMode, data, latencyMs),
       }));
-      const departIdx = data.hourlyTimeline.findIndex((s) => s.timeIst.endsWith(departHour));
-      if (departIdx >= 0) setSelectedHourIdx(departIdx);
+      const idx = data.hourlyTimeline.findIndex((s) => s.timeIst.endsWith(departHour));
+      if (idx >= 0) setSelectedHourIdx(idx);
     } catch (err) {
       const cached = loadEvaluationFromCache(selectedCorridorId);
-      if (cached) {
+      if (!cached) {
+        setErrorMsg(err instanceof Error ? err.message : 'Failed to load corridor telemetry');
+      } else {
         setEvaluation(cached);
         setIsOffline(true);
         setHasOfflineCache(true);
-        setTelemetry((prev) => ({
-          ...prev,
+        setTelemetry((p) => ({
+          ...p,
           storageBackend: 'OFFLINE_CACHE',
           cacheAgeMinutes: cached.dataFreshness.ageMinutes,
         }));
-      } else {
-        setErrorMsg(err instanceof Error ? err.message : 'Failed to load corridor telemetry');
       }
     } finally {
       setLoading(false);
@@ -102,55 +110,32 @@ export function useTurnBackController() {
   }, [selectedCorridorId, vehicle, snowChains, departHour, demoMode]);
 
   useEffect(() => {
-    void loadEvaluation();
-  }, [loadEvaluation]);
+    if (urlHydrated) void loadEvaluation();
+  }, [urlHydrated, loadEvaluation]);
 
   useEffect(() => {
     let cancelled = false;
     void fetchCorridors()
-      .then((res) => {
-        if (!cancelled) setCorridorSummaries(res.corridors);
-      })
+      .then((res) => !cancelled && setCorridorSummaries(res.corridors))
       .catch(() => undefined);
     return () => {
       cancelled = true;
     };
   }, []);
 
-  useEffect(() => {
-    if (!isPlaying || !evaluation) return;
-    const maxIdx = evaluation.hourlyTimeline.length - 1;
-    const timer = window.setInterval(() => {
-      setSelectedHourIdx((prev) => {
-        if (prev >= maxIdx) {
-          setIsPlaying(false);
-          return prev;
-        }
-        return prev + 1;
-      });
-    }, 850);
-    return () => window.clearInterval(timer);
-  }, [isPlaying, evaluation]);
-
-  useEffect(() => {
-    const onOffline = () => setIsOffline(true);
-    const onOnline = () => {
-      setIsOffline(false);
-      void loadEvaluation();
-    };
-    window.addEventListener('offline', onOffline);
-    window.addEventListener('online', onOnline);
-    return () => {
-      window.removeEventListener('offline', onOffline);
-      window.removeEventListener('online', onOnline);
-    };
-  }, [loadEvaluation]);
+  usePlaybackAndConnectivity({
+    isPlaying,
+    setIsPlaying,
+    evaluation,
+    setSelectedHourIdx,
+    setIsOffline,
+    loadEvaluation,
+  });
 
   const handleSelectCorridor = (id: string) => {
     setSelectedCorridorId(id);
     if (demoMode !== 'live' && id !== 'manali-sissu') setDemoMode('live');
-    const target = corridors.find((c) => c.id === id);
-    if (target) setSelectedCheckpointId(target.checkpoints[target.checkpoints.length - 1]!.id);
+    setSelectedCheckpointId(getDefaultCheckpointId(corridors, id));
     setLastSubmitFeedback(null);
   };
 
@@ -176,36 +161,29 @@ export function useTurnBackController() {
     try {
       const res = await submitFieldReport({
         corridorId: selectedCorridorId,
-        checkpointId: input.checkpointId,
-        reportType: input.reportType,
-        note: input.note,
+        ...input,
         idempotencyKey: key,
       });
       setLastIdempotencyKey(key);
-      const fb = buildReportFeedback({ ...res, key, corridorId: selectedCorridorId });
-      setLastSubmitFeedback(fb.feedback);
-      setTelemetry((prev) => ({
-        ...prev,
-        lastEndpoint: fb.endpoint,
-        lastLatencyMs: fb.latencyMs,
-        storageBackend: fb.storageBackend,
-        lastReportAction: fb.lastReportAction,
+      const { feedback, endpoint, latencyMs, storageBackend, lastReportAction } =
+        buildReportFeedback({
+          ...res,
+          key,
+          corridorId: selectedCorridorId,
+        });
+      setLastSubmitFeedback(feedback);
+      setTelemetry((p) => ({
+        ...p,
+        lastEndpoint: endpoint,
+        lastLatencyMs: latencyMs,
+        storageBackend,
+        lastReportAction,
       }));
       await loadEvaluation();
     } catch (err) {
-      const status = err instanceof ApiHttpError ? err.statusCode : 500;
-      setLastSubmitFeedback(
-        err instanceof Error ? `HTTP ${status}: ${err.message}` : 'Report failed',
-      );
-      setTelemetry((prev) => ({
-        ...prev,
-        lastReportAction: {
-          statusCode: status,
-          outcome: status === 429 ? '429 RATE_LIMITED' : 'ERROR',
-          idempotencyKeyPreview: key.slice(0, 22),
-          atIso: new Date().toISOString(),
-        },
-      }));
+      const e = buildReportErrorState(err, key);
+      setLastSubmitFeedback(e.feedback);
+      setTelemetry((p) => ({ ...p, lastReportAction: e.lastReportAction }));
     } finally {
       setIsSubmittingReport(false);
     }

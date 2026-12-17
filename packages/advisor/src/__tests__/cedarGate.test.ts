@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import type { EvaluationResult } from '@turnback/contracts';
 import { DEC6_ATAL_REPLAY_SNAPSHOT, evaluateCorridor, getCorridorById } from '@turnback/core';
 import { describe, expect, it } from 'vitest';
+import { EMBEDDED_TURNBACK_CEDAR_POLICY } from '../cedarPolicyFallback.js';
 import {
   evaluateCedarGate,
   evaluateCorridorCedarPolicies,
@@ -46,6 +49,24 @@ describe('AWS Cedar Policy Engine (policies/turnback.cedar)', () => {
     expect(policy).toContain('@id("forbid-2wd-on-4x4-pass")');
     expect(policy).toContain('@id("permit-safe-crossing")');
     expect(policy).toContain('@id("permit-safe-alternative")');
+  });
+
+  it('keeps bundled Cedar fallback byte-equivalent to policies/turnback.cedar and fails closed on missing overridePath', () => {
+    const diskPolicy = readFileSync(
+      path.resolve(process.cwd(), 'policies', 'turnback.cedar'),
+      'utf8',
+    );
+    expect(EMBEDDED_TURNBACK_CEDAR_POLICY.trim()).toBe(diskPolicy.trim());
+
+    const missingGate = evaluateCedarGate({
+      action: 'recommend_crossing',
+      vehicle: 'AWD_4X4',
+      corridorVerdict: 'GO',
+      policyPath: '/non-existent/turnback.cedar',
+    });
+    expect(missingGate.allowed).toBe(false);
+    expect(missingGate.entry.decision).toBe('DENY');
+    expect(missingGate.entry.policyId).toBe('fail-closed-policy-load');
   });
 
   it.each(['2WD_HATCH', '2WD_SUV', 'AWD_4X4'] as const)(

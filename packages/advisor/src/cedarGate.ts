@@ -1,51 +1,13 @@
-import { existsSync, readFileSync } from 'node:fs';
-import path from 'node:path';
 import {
   isAuthorized,
   policySetTextToParts,
   type EntityJson,
 } from '@cedar-policy/cedar-wasm/nodejs';
 import type { CedarAuditEntry, EvaluationResult } from '@turnback/contracts';
+import { loadTurnBackCedarPolicy } from './cedarPolicyFallback.js';
 import type { CedarEvaluationRequest, CedarGateResult } from './types.js';
 
-let cachedPolicyText: string | null = null;
-
-function resolvePolicyPath(overridePath?: string): string | null {
-  if (overridePath && existsSync(overridePath)) {
-    return overridePath;
-  }
-  const envPath = process.env['TURNBACK_CEDAR_POLICY_PATH'];
-  if (envPath && existsSync(envPath)) {
-    return envPath;
-  }
-
-  let current = path.resolve(process.cwd());
-  for (let depth = 0; depth < 6; depth++) {
-    const candidate = path.join(current, 'policies', 'turnback.cedar');
-    if (existsSync(candidate)) {
-      return candidate;
-    }
-    const parent = path.dirname(current);
-    if (parent === current) break;
-    current = parent;
-  }
-  return null;
-}
-
-export function loadTurnBackCedarPolicy(overridePath?: string): string {
-  if (!overridePath && cachedPolicyText !== null) {
-    return cachedPolicyText;
-  }
-  const resolved = resolvePolicyPath(overridePath);
-  if (!resolved) {
-    throw new Error('Cedar policy file policies/turnback.cedar could not be located.');
-  }
-  const text = readFileSync(resolved, 'utf8');
-  if (!overridePath) {
-    cachedPolicyText = text;
-  }
-  return text;
-}
+export { loadTurnBackCedarPolicy };
 
 function failClosedEntry(
   req: CedarEvaluationRequest,

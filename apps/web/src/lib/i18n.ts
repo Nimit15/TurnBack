@@ -51,6 +51,8 @@ export const UI_COPY: Record<Language, UiCopyShape> = {
     downloadCard: 'Download Offline Dead-Zone Card',
     offlineCardShort: 'Offline Card',
     offlineReady: 'Offline Cache Ready',
+    copyLink: 'Copy Link',
+    linkCopied: 'Copied',
     resetView: 'Reset View',
     cameraPresets: {
       overview: 'Overview',
@@ -131,6 +133,8 @@ export const UI_COPY: Record<Language, UiCopyShape> = {
     downloadCard: 'ऑफ़लाइन डेड-ज़ोन कार्ड डाउनलोड करें',
     offlineCardShort: 'ऑफ़लाइन कार्ड',
     offlineReady: 'ऑफ़लाइन कैश तैयार',
+    copyLink: 'लिंक कॉपी',
+    linkCopied: 'कॉपी हुआ',
     resetView: 'व्यू रीसेट',
     cameraPresets: {
       overview: 'ओवरव्यू',

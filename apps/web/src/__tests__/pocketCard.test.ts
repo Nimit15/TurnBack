@@ -38,6 +38,9 @@ describe('Offline Dead-Zone Pocket Card HTML generator', () => {
     expect(html).toContain('01902-222301');
     expect(html).toContain('Open-Meteo (CC BY 4.0)');
     expect(html).toContain('HISTORICAL REPLAY');
+    expect(html).toContain('@media print');
+    expect(html).toContain('break-inside:avoid');
+    expect(html).toContain('color:#111827');
     expect(html).not.toContain('<script');
   });
 });

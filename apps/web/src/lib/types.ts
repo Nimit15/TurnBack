@@ -6,6 +6,7 @@ import type {
   EvaluationResult,
   FieldReport,
   SafeAlternative,
+  StorageBackend,
   SurfaceHazard,
   Verdict,
 } from '@turnback/contracts';
@@ -36,7 +37,7 @@ export interface CorridorSummaryItem extends CorridorDefinition {
 export interface EvaluateApiResponse extends EvaluationResult {
   telemetryByCheckpoint?: Record<string, TelemetryPoint[]>;
   meta: {
-    storageBackend: 'LOCAL_DEV' | 'DYNAMODB';
+    storageBackend: StorageBackend;
     cacheAgeMinutes: number;
     requestDurationMs: number;
     mode: DemoMode;
@@ -46,7 +47,7 @@ export interface EvaluateApiResponse extends EvaluationResult {
 export interface CreateReportApiResponse {
   created: boolean;
   duplicateIgnored: boolean;
-  storageBackend: 'LOCAL_DEV' | 'DYNAMODB';
+  storageBackend: StorageBackend;
   report: FieldReport;
 }
 
@@ -85,7 +86,7 @@ export interface AdvisorResult {
 export interface InspectorTelemetry {
   lastEndpoint: string;
   lastLatencyMs: number | null;
-  storageBackend: 'LOCAL_DEV' | 'DYNAMODB' | 'OFFLINE_CACHE';
+  storageBackend: StorageBackend | 'OFFLINE_CACHE';
   cacheAgeMinutes: number | null;
   lastReportAction: {
     statusCode: number;
@@ -98,5 +99,16 @@ export interface InspectorTelemetry {
   lastAdvisorMode: AdvisorMode | null;
   lastAdvisorEngine: string | null;
 }
+
+export const INITIAL_INSPECTOR_TELEMETRY: InspectorTelemetry = {
+  lastEndpoint: 'GET /corridors/manali-sissu/evaluate',
+  lastLatencyMs: null,
+  storageBackend: 'LOCAL_DEV',
+  cacheAgeMinutes: null,
+  lastReportAction: null,
+  lastAdvisorAudit: [],
+  lastAdvisorMode: null,
+  lastAdvisorEngine: null,
+};
 
 export type { AdvisorMode, CedarAuditEntry, DecayedFieldReport, SurfaceHazard, Verdict };

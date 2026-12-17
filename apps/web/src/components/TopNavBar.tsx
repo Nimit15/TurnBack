@@ -2,7 +2,8 @@
 
 import type { CorridorDefinition } from '@turnback/contracts';
 import { motion } from 'framer-motion';
-import { Download, Mountain, WifiOff } from 'lucide-react';
+import { Check, Download, Link2, Mountain, WifiOff } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { UI_COPY } from '../lib/i18n';
 import type { CorridorSummaryItem, DemoMode, Language } from '../lib/types';
 import { CorridorMenu } from './CorridorMenu';
@@ -39,6 +40,26 @@ export function TopNavBar({
   canDownloadCard,
 }: TopNavBarProps) {
   const copy = UI_COPY[lang];
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+
+  const handleCopyLink = async () => {
+    if (typeof window === 'undefined') return;
+    const href = window.location.href;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(href);
+      }
+      setCopied(true);
+    } catch {
+      setCopied(true);
+    }
+  };
 
   return (
     <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#090B0E]/90 backdrop-blur-md">
@@ -125,6 +146,21 @@ export function TopNavBar({
               </button>
             ))}
           </div>
+
+          <button
+            type="button"
+            onClick={() => void handleCopyLink()}
+            title={copied ? copy.linkCopied : copy.copyLink}
+            aria-label={copied ? copy.linkCopied : copy.copyLink}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#0D1117] px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-sky-400/50 hover:text-sky-200"
+          >
+            {copied ? (
+              <Check className="h-3.5 w-3.5 text-emerald-400" />
+            ) : (
+              <Link2 className="h-3.5 w-3.5 text-sky-400" />
+            )}
+            <span className="hidden sm:inline">{copied ? copy.linkCopied : copy.copyLink}</span>
+          </button>
 
           <button
             type="button"

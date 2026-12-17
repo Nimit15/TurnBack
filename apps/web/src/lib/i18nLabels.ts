@@ -26,6 +26,8 @@ export interface UiCopyShape {
   downloadCard: string;
   offlineCardShort: string;
   offlineReady: string;
+  copyLink: string;
+  linkCopied: string;
   resetView: string;
   cameraPresets: Record<CameraPreset, string>;
   turnBackTickLabel: string;
