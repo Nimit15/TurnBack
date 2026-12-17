@@ -2,6 +2,8 @@
 out/
 next-env.d.ts
 .aws-sam/
+cdk.out/
+infra/cdk-outputs.json
 dist/
 coverage/
 node_modules/

@@ -8,6 +8,7 @@ export default tseslint.config(
       '**/.next/**',
       '**/out/**',
       '**/.aws-sam/**',
+      '**/cdk.out/**',
       '**/dist/**',
       '**/coverage/**',
       '**/next-env.d.ts',

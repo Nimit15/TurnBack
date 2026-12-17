@@ -1,0 +1,7 @@
+{
+  "app": "npx tsx bin/turnback.ts",
+  "watch": {
+    "include": ["**"],
+    "exclude": ["cdk.out", "node_modules", "**/*.test.ts"]
+  }
+}

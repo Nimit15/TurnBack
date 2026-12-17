@@ -90,3 +90,20 @@
 
 - **Procedural Terrain & Live `0°C` Plane (`apps/web/src/components/terrain/`):** Sculpted a `64×48` procedural valley & ridge mesh (`buildCorridorTerrain.ts`), color-coded `CatmullRomCurve3` + `TubeGeometry` highway ribbon, staggered 3D checkpoint beacons with HTML-projected labels, snow particle system (`THREE.Points`), and smooth `lerp`-interpolated `0°C Freezing Level` plane (`terrainAtmosphere.ts`, `MountainPass3D.tsx`), capped at `devicePixelRatio <= 2` with full WebGL resource disposal and upfront WebGL detection falling back automatically to `ElevationSvgChart` (`StageView.tsx`).
 - **Browser Subagent Verification (`1440×900` & `390×844`):** Verified live at both viewports (`docs/screenshots/step2-5-desktop.png`, `docs/screenshots/step2-5-mobile.png`), catching and fixing a Chromium `ResizeObserver` loop warning (`requestAnimationFrame` throttle), rightmost 3D label clipping (dynamic label-width clamping), mobile header corridor-button overlap (`min-w-0 flex-1` truncation), and close-checkpoint label overlap (3/4 panoramic camera azimuth + staggered beacon stem heights).
+
+## 2026-12-17 — Step 3 DynamoDB Repository, Lambda Adapters & AWS CDK v2 (`ap-south-1`) Decisions
+
+### 12. Single-Table DynamoDB Schema & Atomic Idempotency (`apps/api/src/storage/dynamoRepository.ts`)
+
+- **Single-Table Keys & TTLs (`TurnBackTable`):**
+  - Latest snapshot pointer: `PK = "CORRIDOR#<corridorId>"`, `SK = "SNAPSHOT#LATEST"`, `ttl = epochSec + 48*3600`.
+  - Audit snapshot copy: `PK = "CORRIDOR#<corridorId>"`, `SK = "SNAPSHOT#<fetchedAtUtc>"`, `ttl = epochSec + 48*3600`.
+  - Field report: `PK = "CORRIDOR#<corridorId>"`, `SK = "REPORT#<idempotencyKey>"`, `ttl = epochSec + 24*3600` using `PutCommand` with `ConditionExpression: "attribute_not_exists(PK) AND attribute_not_exists(SK)"`, catching only `ConditionalCheckFailedException` to fetch/return `{ created: false, report }`.
+  - Rate-limit counter: `PK = "RATELIMIT#<clientHash>#<corridorId>"`, `SK = "HOUR#<hourBucket>"`, `ttl = epochSec + 2*3600` via atomic `UpdateCommand` (`SET #ttl = if_not_exists(#ttl, :ttl) ADD #count :one`, `ReturnValues: "UPDATED_NEW"`).
+- **Lambda Health Check Fallback (`apps/api/src/handlers/healthHandler.ts`):** When `ApiFunction` has not yet run an in-memory ingestion (because `IngestorFunction` runs on its own EventBridge schedule), `handleHealth` queries `repo.getLatestSnapshot` so `GET /health` reports the live `TurnBackTable` `latestSnapshotAt` timestamp.
+
+### 13. AWS CDK v2 Infrastructure (`infra/lib/turnback-stack.ts`, `ap-south-1`)
+
+- **Zero-Docker esbuild Bundling & Full SDK Self-Containment:** Configured `NodejsFunction` (`Runtime.NODEJS_22_X`, `Architecture.ARM_64`, `forceDockerBundling: false`, `externalModules: []`) so `@turnback/contracts`, `@turnback/core`, `@aws-sdk/client-dynamodb`, and `@aws-sdk/lib-dynamodb` bundle cleanly into ~818–841 KB artifacts without Docker or Lambda runtime SDK version drift.
+- **Fresh-Account Quota & Log Hygiene:** Zero `ReservedConcurrentExecutions` or `ProvisionedConcurrencyConfig`; explicit 7-day `logs.LogGroup` (`RemovalPolicy.DESTROY`); least-privilege Bedrock IAM scoped strictly to `arn:aws:bedrock:ap-south-1:*:inference-profile/apac.amazon.nova-lite-v1:0` and `arn:aws:bedrock:*::foundation-model/amazon.nova-lite-v1:0`.
+- **CDK Auth Check & Invocation Without AWS CLI (`scripts/check-aws-auth.ts`, `scripts/invoke-ingestor.ts`):** Uses `@aws-sdk/client-sts` and `@aws-sdk/client-lambda` directly since `aws` and `sam` CLIs are not installed on Windows `PATH`.
