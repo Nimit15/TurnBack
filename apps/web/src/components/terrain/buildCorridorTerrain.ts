@@ -78,7 +78,39 @@ function sampleSplineElevation(
   return last.elevationM;
 }
 
-export function buildCorridorTerrain(corridor: CorridorDefinition): CorridorTerrainData {
+export function updateTerrainSnowcapColors(
+  terrainGeometry: THREE.BufferGeometry,
+  freezingWorldY: number,
+): void {
+  const pos = terrainGeometry.attributes['position'] as THREE.BufferAttribute;
+  const colorAttr = terrainGeometry.attributes['color'] as THREE.BufferAttribute;
+  const valleyColor = new THREE.Color(0x0f141b);
+  const slateColor = new THREE.Color(0x212b38);
+  const frostLineColor = new THREE.Color(0x6c86a3);
+  const snowcapColor = new THREE.Color(0xdbe6f2);
+  const tmp = new THREE.Color();
+
+  for (let i = 0; i < pos.count; i++) {
+    const vy = pos.getY(i);
+    const hRatio = Math.max(0, Math.min(1, vy / (MAX_WORLD_HEIGHT * 1.12)));
+    tmp.lerpColors(valleyColor, slateColor, Math.min(1, hRatio / 0.68));
+
+    const aboveFreeze = vy - freezingWorldY;
+    if (aboveFreeze > -0.2) {
+      const frostBlend = THREE.MathUtils.smoothstep(aboveFreeze, -0.2, 0.55);
+      const peakBlend = THREE.MathUtils.smoothstep(aboveFreeze, 0.45, 2.4);
+      tmp.lerp(frostLineColor, frostBlend * 0.78);
+      tmp.lerp(snowcapColor, peakBlend * 0.68);
+    }
+    colorAttr.setXYZ(i, tmp.r, tmp.g, tmp.b);
+  }
+  colorAttr.needsUpdate = true;
+}
+
+export function buildCorridorTerrain(
+  corridor: CorridorDefinition,
+  initialFreezingWorldY = MAX_WORLD_HEIGHT * 0.62,
+): CorridorTerrainData {
   const bounds = computeElevationBounds(corridor);
   const checkpoints = corridor.checkpoints;
   const maxDistKm = Math.max(1, checkpoints[checkpoints.length - 1]?.distanceFromStartKm ?? 1);
@@ -87,12 +119,6 @@ export function buildCorridorTerrain(corridor: CorridorDefinition): CorridorTerr
   terrainGeometry.rotateX(-Math.PI / 2);
 
   const pos = terrainGeometry.attributes['position'] as THREE.BufferAttribute;
-  const colors = new Float32Array(pos.count * 3);
-  const valleyColor = new THREE.Color(0x0f141b);
-  const ridgeColor = new THREE.Color(0x1f2835);
-  const crestColor = new THREE.Color(0x647b96);
-  const tmpColor = new THREE.Color();
-
   for (let i = 0; i < pos.count; i++) {
     const vx = pos.getX(i);
     const vz = pos.getZ(i);
@@ -107,22 +133,14 @@ export function buildCorridorTerrain(corridor: CorridorDefinition): CorridorTerr
       backSlopeBias *
       (1.45 + 1.1 * Math.abs(pseudoNoise(vx * 0.55, vz * 0.55)) + xNorm * 0.9);
     const detail = valleyMask * pseudoNoise(vx * 1.1, vz * 1.1) * 0.35;
-
-    const finalY = Math.max(0.04, roadY - 0.1 + ridgeGain + detail);
-    pos.setY(i, finalY);
-
-    const hRatio = Math.max(0, Math.min(1, finalY / (MAX_WORLD_HEIGHT * 1.12)));
-    if (hRatio < 0.62) {
-      tmpColor.lerpColors(valleyColor, ridgeColor, hRatio / 0.62);
-    } else {
-      tmpColor.lerpColors(ridgeColor, crestColor, (hRatio - 0.62) / 0.38);
-    }
-    colors[i * 3] = tmpColor.r;
-    colors[i * 3 + 1] = tmpColor.g;
-    colors[i * 3 + 2] = tmpColor.b;
+    pos.setY(i, Math.max(0.04, roadY - 0.1 + ridgeGain + detail));
   }
 
-  terrainGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  terrainGeometry.setAttribute(
+    'color',
+    new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3),
+  );
+  updateTerrainSnowcapColors(terrainGeometry, initialFreezingWorldY);
   terrainGeometry.computeVertexNormals();
 
   const roadSamples: THREE.Vector3[] = [];

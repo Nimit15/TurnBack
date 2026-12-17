@@ -1,3 +1,4 @@
+import { adviseCorridor } from '@turnback/advisor';
 import { AdviseRequestSchema } from '@turnback/contracts';
 import {
   DEC6_ATAL_REPLAY_NOW_UTC,
@@ -14,6 +15,36 @@ import {
   type ApiRequest,
   type ApiResponse,
 } from './types.js';
+
+function resolveQuestionDepartHourIst(departHourIst: string, question: string): string {
+  const amPmMatch = /\b(\d{1,2})(?::00)?\s*(am|pm)\b/i.exec(question);
+  let targetHour: number | null = null;
+  if (amPmMatch?.[1] && amPmMatch[2]) {
+    const raw = Number(amPmMatch[1]);
+    const meridiem = amPmMatch[2].toLowerCase();
+    if (raw >= 1 && raw <= 12) {
+      targetHour = meridiem === 'pm' ? (raw === 12 ? 12 : raw + 12) : raw === 12 ? 0 : raw;
+    }
+  } else if (/(?:शाम|बजे)/.test(question)) {
+    const hiMatch = /(\d{1,2})\s*बजे/.exec(question);
+    if (hiMatch?.[1]) {
+      const raw = Number(hiMatch[1]);
+      if (raw >= 1 && raw <= 12) {
+        targetHour = question.includes('शाम') && raw < 12 ? raw + 12 : raw;
+      }
+    }
+  } else {
+    const h24Match = /\b([01]?\d|2[0-3]):00\b/.exec(question);
+    if (h24Match?.[1]) {
+      targetHour = Number(h24Match[1]);
+    }
+  }
+
+  if (targetHour !== null && targetHour >= 6 && targetHour <= 22) {
+    return `${departHourIst.slice(0, 11)}${String(targetHour).padStart(2, '0')}:00`;
+  }
+  return departHourIst;
+}
 
 export async function handleAdvise(
   corridorId: string,
@@ -58,7 +89,7 @@ export async function handleAdvise(
     );
   }
 
-  const { vehicle, snowChains, departHourIst, mode } = parsed.data;
+  const { vehicle, snowChains, departHourIst, mode, question } = parsed.data;
   if ((mode === 'DEC6_REPLAY' || mode === 'BARRIER_DEMO') && corridorId !== 'manali-sissu') {
     return errorResponse(
       400,
@@ -76,24 +107,26 @@ export async function handleAdvise(
     mode === 'BARRIER_DEMO' ? [...buildBarrierDemoReports(), ...liveReports] : liveReports;
   const evalNowUtc = isReplay ? DEC6_ATAL_REPLAY_NOW_UTC : now.toISOString();
 
+  const effectiveDepartHourIst = resolveQuestionDepartHourIst(departHourIst, question);
+
   const evaluation = evaluateCorridor({
     corridor,
     snapshot,
     vehicle,
     snowChains,
-    departHourIst,
+    departHourIst: effectiveDepartHourIst,
     nowUtc: evalNowUtc,
     reports,
   });
 
-  // Fail-closed 503 until Step 4 connects Strands + Cedar + Bedrock Nova Lite.
-  return jsonResponse(503, {
-    code: 'advisor_unavailable',
-    message:
-      'Strands + Bedrock advisor will be connected in Step 4; deterministic Turn-Back Clock remains active.',
-    deterministicVerdict: evaluation.verdict,
-    turnBackTimeIst: evaluation.turnBackTimeIst,
-    safeAlternative: evaluation.safeAlternative,
-    cedarAuditTrace: [],
+  const outcome = await adviseCorridor({
+    corridor,
+    evaluation,
+    question,
+    now: deps.now,
   });
+
+  return outcome.ok
+    ? jsonResponse(outcome.statusCode, outcome.response)
+    : jsonResponse(outcome.statusCode, outcome.error);
 }

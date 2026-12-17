@@ -1,2 +1,17 @@
-// Placeholder entry point — Strands + Cedar advisor will be implemented in Step 4.
-export const ADVISOR_WORKSPACE_READY = true;
+export {
+  evaluateCedarGate,
+  evaluateCorridorCedarPolicies,
+  loadTurnBackCedarPolicy,
+} from './cedarGate.js';
+export { createAdvisorModelFromEnv } from './modelFactory.js';
+export { validateAdvisorOutput } from './outputValidator.js';
+export { adviseCorridor } from './turnbackAdvisor.js';
+export type {
+  AdviseCorridorInput,
+  AdviseCorridorOutcome,
+  CedarAdvisorAction,
+  CedarEvaluationRequest,
+  CedarGateResult,
+  OutputValidationResult,
+  SelectedAdvisorModel,
+} from './types.js';

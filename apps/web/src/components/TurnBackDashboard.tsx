@@ -4,6 +4,7 @@ import { AlertCircle, RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { UI_COPY } from '../lib/i18n';
 import { downloadPocketCard } from '../lib/pocketCard';
+import type { CameraPreset } from '../lib/types';
 import { useTurnBackController } from '../lib/useTurnBackController';
 import { FloatingControlsHud } from './FloatingControlsHud';
 import { FloatingVerdictHud } from './FloatingVerdictHud';
@@ -16,26 +17,44 @@ export function TurnBackDashboard() {
   const c = useTurnBackController();
   const copy = UI_COPY[c.lang];
   const [viewMode, setViewMode] = useState<'3d' | '2d'>('3d');
+  const [cameraPreset, setCameraPreset] = useState<CameraPreset>('overview');
+  const [presetSignal, setPresetSignal] = useState<number>(0);
   const [resetSignal, setResetSignal] = useState<number>(0);
 
   const timeline = c.evaluation?.hourlyTimeline ?? [];
   const clampedHourIdx = Math.max(0, Math.min(timeline.length - 1, c.selectedHourIdx));
   const activeSlot = timeline[clampedHourIdx] ?? timeline[0] ?? null;
 
-  const maxSnowfallCm = useMemo(() => {
-    if (!c.evaluation?.telemetryByCheckpoint || !activeSlot) return 0;
-    let peak = 0;
+  const { maxSnowfallCm, minVisibilityM } = useMemo(() => {
+    const map = c.evaluation?.telemetryByCheckpoint;
+    if (!map || !activeSlot) return { maxSnowfallCm: 0, minVisibilityM: 10000 };
+    let peakSnow = 0;
+    let lowestVis = 10000;
     for (const cp of c.activeCorridor.checkpoints) {
-      const point = c.evaluation.telemetryByCheckpoint[cp.id]?.find(
-        (t) => t.timeIst === activeSlot.timeIst,
-      );
-      if (point && point.snowfallCm > peak) peak = point.snowfallCm;
+      const pt = map[cp.id]?.find((t) => t.timeIst === activeSlot.timeIst);
+      if (pt) {
+        if (pt.snowfallCm > peakSnow) peakSnow = pt.snowfallCm;
+        if (pt.visibilityM < lowestVis) lowestVis = pt.visibilityM;
+      }
     }
-    return peak;
+    return { maxSnowfallCm: peakSnow, minVisibilityM: lowestVis };
   }, [c.evaluation, c.activeCorridor, activeSlot]);
 
+  const handleSelectCameraPreset = (preset: CameraPreset) => {
+    setCameraPreset(preset);
+    setPresetSignal((n) => n + 1);
+  };
+  const handleResetView = () => {
+    setCameraPreset('overview');
+    setResetSignal((n) => n + 1);
+  };
+  const handleScrubHour = (idx: number) => {
+    c.setIsPlaying(false);
+    c.setSelectedHourIdx(idx);
+  };
+
   return (
-    <div className="flex min-h-screen flex-col bg-[#090B0E] text-slate-100">
+    <div className="flex min-h-screen flex-col bg-[#090B0E] text-slate-100 lg:h-screen lg:overflow-hidden">
       <TopNavBar
         corridors={c.corridors}
         corridorSummaries={c.corridorSummaries}
@@ -82,8 +101,8 @@ export function TurnBackDashboard() {
       ) : null}
 
       {c.evaluation && activeSlot ? (
-        <main className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col lg:h-[calc(100vh-92px)] lg:flex-row lg:overflow-hidden">
-          <div className="flex flex-col lg:w-[65%] lg:flex-1">
+        <main className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col lg:min-h-0 lg:flex-row lg:overflow-hidden">
+          <div className="flex flex-col lg:h-full lg:min-h-0 lg:w-[65%] lg:flex-1">
             <div className="space-y-2.5 border-b border-white/[0.08] bg-[#090B0E] p-3 lg:hidden">
               <FloatingVerdictHud
                 corridor={c.activeCorridor}
@@ -99,7 +118,9 @@ export function TurnBackDashboard() {
                 onChangeDepartHour={c.setDepartHour}
                 viewMode={viewMode}
                 onChangeViewMode={setViewMode}
-                onResetView={() => setResetSignal((n) => n + 1)}
+                cameraPreset={cameraPreset}
+                onSelectCameraPreset={handleSelectCameraPreset}
+                onResetView={handleResetView}
                 lang={c.lang}
               />
             </div>
@@ -110,9 +131,14 @@ export function TurnBackDashboard() {
                 activeSlot={activeSlot}
                 selectedCheckpointId={c.selectedCheckpointId}
                 onSelectCheckpoint={c.setSelectedCheckpointId}
+                safeAlternativeCheckpointId={c.evaluation.safeAlternative?.checkpointId ?? null}
+                corridorVerdict={c.evaluation.verdict}
                 maxSnowfallCm={maxSnowfallCm}
+                minVisibilityM={minVisibilityM}
                 viewMode={viewMode}
                 onForce2D={() => setViewMode('2d')}
+                cameraPreset={cameraPreset}
+                presetSignal={presetSignal}
                 resetSignal={resetSignal}
                 lang={c.lang}
               />
@@ -121,7 +147,7 @@ export function TurnBackDashboard() {
                 corridor={c.activeCorridor}
                 evaluation={c.evaluation}
                 lang={c.lang}
-                className="pointer-events-auto absolute left-4 top-4 z-10 hidden max-w-[390px] lg:block"
+                className="pointer-events-auto absolute left-4 top-4 z-10 hidden max-w-[375px] lg:block"
               />
 
               <FloatingControlsHud
@@ -133,21 +159,21 @@ export function TurnBackDashboard() {
                 onChangeDepartHour={c.setDepartHour}
                 viewMode={viewMode}
                 onChangeViewMode={setViewMode}
-                onResetView={() => setResetSignal((n) => n + 1)}
+                cameraPreset={cameraPreset}
+                onSelectCameraPreset={handleSelectCameraPreset}
+                onResetView={handleResetView}
                 lang={c.lang}
-                className="pointer-events-auto absolute right-4 top-4 z-10 hidden lg:flex"
+                className="pointer-events-auto absolute right-4 top-4 z-10 hidden max-w-[460px] lg:flex"
               />
 
               <TimeScrubberDock
                 corridor={c.activeCorridor}
                 timeline={c.evaluation.hourlyTimeline}
                 selectedHourIdx={clampedHourIdx}
-                onChangeHourIdx={(idx) => {
-                  c.setIsPlaying(false);
-                  c.setSelectedHourIdx(idx);
-                }}
+                onChangeHourIdx={handleScrubHour}
                 selectedCheckpointId={c.selectedCheckpointId}
                 onSelectCheckpoint={c.setSelectedCheckpointId}
+                turnBackTimeIst={c.evaluation.turnBackTimeIst}
                 isPlaying={c.isPlaying}
                 onTogglePlay={() => c.setIsPlaying((p) => !p)}
                 lang={c.lang}
@@ -160,12 +186,10 @@ export function TurnBackDashboard() {
                 corridor={c.activeCorridor}
                 timeline={c.evaluation.hourlyTimeline}
                 selectedHourIdx={clampedHourIdx}
-                onChangeHourIdx={(idx) => {
-                  c.setIsPlaying(false);
-                  c.setSelectedHourIdx(idx);
-                }}
+                onChangeHourIdx={handleScrubHour}
                 selectedCheckpointId={c.selectedCheckpointId}
                 onSelectCheckpoint={c.setSelectedCheckpointId}
+                turnBackTimeIst={c.evaluation.turnBackTimeIst}
                 isPlaying={c.isPlaying}
                 onTogglePlay={() => c.setIsPlaying((p) => !p)}
                 lang={c.lang}
@@ -173,7 +197,7 @@ export function TurnBackDashboard() {
             </div>
           </div>
 
-          <div className="lg:w-[35%] lg:max-w-[520px] lg:shrink-0">
+          <div className="lg:h-full lg:min-h-0 lg:w-[35%] lg:max-w-[520px] lg:shrink-0">
             <TelemetryRail
               corridor={c.activeCorridor}
               evaluation={c.evaluation}
@@ -188,11 +212,18 @@ export function TurnBackDashboard() {
               lastSubmitFeedback={c.lastSubmitFeedback}
               isSubmittingReport={c.isSubmittingReport}
               onSubmitReport={c.handleSubmitReport}
-              onAdvisorTelemetry={(endpoint, latencyMs) =>
+              onAdvisorTelemetry={(endpoint, latencyMs, audit) =>
                 c.setTelemetry((prev) => ({
                   ...prev,
                   lastEndpoint: endpoint,
                   lastLatencyMs: latencyMs,
+                  ...(audit
+                    ? {
+                        lastAdvisorAudit: audit.cedarAudit,
+                        lastAdvisorMode: audit.advisorMode,
+                        lastAdvisorEngine: audit.engineLabel,
+                      }
+                    : {}),
                 }))
               }
             />

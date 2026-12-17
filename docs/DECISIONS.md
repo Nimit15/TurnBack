@@ -107,3 +107,24 @@
 - **Zero-Docker esbuild Bundling & Full SDK Self-Containment:** Configured `NodejsFunction` (`Runtime.NODEJS_22_X`, `Architecture.ARM_64`, `forceDockerBundling: false`, `externalModules: []`) so `@turnback/contracts`, `@turnback/core`, `@aws-sdk/client-dynamodb`, and `@aws-sdk/lib-dynamodb` bundle cleanly into ~818–841 KB artifacts without Docker or Lambda runtime SDK version drift.
 - **Fresh-Account Quota & Log Hygiene:** Zero `ReservedConcurrentExecutions` or `ProvisionedConcurrencyConfig`; explicit 7-day `logs.LogGroup` (`RemovalPolicy.DESTROY`); least-privilege Bedrock IAM scoped strictly to `arn:aws:bedrock:ap-south-1:*:inference-profile/apac.amazon.nova-lite-v1:0` and `arn:aws:bedrock:*::foundation-model/amazon.nova-lite-v1:0`.
 - **CDK Auth Check & Invocation Without AWS CLI (`scripts/check-aws-auth.ts`, `scripts/invoke-ingestor.ts`):** Uses `@aws-sdk/client-sts` and `@aws-sdk/client-lambda` directly since `aws` and `sam` CLIs are not installed on Windows `PATH`.
+
+## 2026-12-17 — Step 4 AWS Open-Source Track, Strands + Cedar Policy Gate & 3D Pass Upgrades
+
+### 14. Official Pivot to Winter Hacks AWS Open-Source Track
+
+- **Decision:** Pivoted TurnBack's active runtime to the official **Winter Hacks AWS Open-Source Track** (scored equally with zero AWS Cloud account required), placing two flagship AWS Open-Source projects in the critical execution path (`@strands-agents/sdk@1.29.0` + `@cedar-policy/cedar-wasm@4.16.0`), while keeping our verified `infra/` AWS CDK v2 stack and `DynamoDbStorageRepository` intact in the repository as our deploy-ready AWS Cloud IaC blueprint.
+- **Provider-Agnostic Model Routing (`packages/advisor/src/modelFactory.ts`):** Supports `GEMINI_API_KEY` (`GoogleModel` via `@strands-agents/sdk/models/google`) and `OPENAI_API_KEY` / optional `OPENAI_BASE_URL` (`OpenAIModel` via `@strands-agents/sdk/models/openai`, using Chat Completions mode for broad gateway compatibility), returning `null` when no LLM key is configured.
+- **Honest `CEDAR_POLICY_ONLY` Transparency:** When no LLM API key is configured, `POST /corridors/:id/advise` evaluates real AWS Cedar policies and returns `HTTP 200` with `advisorMode: "CEDAR_POLICY_ONLY"`, `modelId: "cedar-policy-only"`, and an explicit notice banner rather than fabricating AI prose. When a configured LLM errors, times out (`>10s`), or fails `validateAdvisorOutput`, it fails closed with `HTTP 503 advisor_unavailable`.
+
+### 15. `BeforeToolCallEvent` Cedar Hook over Vended `CedarAuthorization`
+
+- **Decision:** Implemented `evaluateCedarGate` (`packages/advisor/src/cedarGate.ts`) using `@cedar-policy/cedar-wasm/nodejs` inside a Strands `Agent` `BeforeToolCallEvent` hook rather than `@strands-agents/sdk/vended-interventions/cedar` (`CedarAuthorization`).
+- **Rationale:**
+  1. `CedarAuthorization` hardcodes `resource: { type: 'Resource', id: 'agent' }` with empty `entities: []` and forwards tool inputs only under `context.input`, whereas TurnBack's `policies/turnback.cedar` evaluates `principal.vehicle`, `resource.verdict`, and `resource.alternativeVerdict` directly on `Vehicle` and `CorridorVerdict` Cedar entities.
+  2. `@cedar-policy/cedar-wasm` assigns sequential `policy0..policy3` IDs when given raw policy-set text; splitting `policies/turnback.cedar` via `policySetTextToParts` into a `Record<PolicyId, string>` keyed by each `@id("...")` annotation preserves exact policy IDs (`forbid-do-not-cross`, `forbid-2wd-on-4x4-pass`, `permit-safe-crossing`, `permit-safe-alternative`) in `auth.response.diagnostics.reason`.
+  3. Avoiding `@cedar-policy/mcp-schema-generator-wasm` and `import.meta.url` keeps `infra/` `esbuild` CJS Lambda bundling (`npm run synth --workspace=@turnback/infra`) clean with zero bundler errors or warnings.
+
+### 16. 3D Pass & Heatmap Scrubber Visual Upgrades (`apps/web`)
+
+- **3D Scene & Atmosphere:** Added dynamic `0°C` vertex snowcap shading (`updateTerrainSnowcapColors` in `buildCorridorTerrain.ts`), pulsing 3D Turn-Back Halo Ring (`createTurnBackHalo` in `terrainAtmosphere.ts`), 3 eased camera presets (`Overview`, `Freeze Line`, `Summit` in `terrainOrbit.ts`), and visibility/snowfall-reactive fog & snow drift (`terrainSceneLoop.ts`), while keeping `MountainPass3D.tsx` and all source modules under 250 lines.
+- **Heatmap Timeline Scrubber:** Added a 17-segment (`06:00–22:00 IST`) hourly verdict gradient strip behind the range slider plus a vertical **Turn-Back** hour marker in `TimeScrubberDock.tsx`, and locked the desktop shell (`lg:h-screen lg:overflow-hidden`) so the 3D canvas, controls, heatmap scrubber, and Cedar Safety Gate rail fit cleanly in a single `1440×900` frame (`docs/screenshots/step4-desktop.png`, `docs/screenshots/step4-mobile.png`).

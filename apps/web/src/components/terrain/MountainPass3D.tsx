@@ -1,66 +1,59 @@
 'use client';
 
-import type { CorridorDefinition, HourlyTimelineSlot } from '@turnback/contracts';
+import type { CorridorDefinition, HourlyTimelineSlot, Verdict } from '@turnback/contracts';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import type { Language } from '../../lib/types';
+import type { CameraPreset, Language } from '../../lib/types';
 import { CheckpointOverlayLabels } from './CheckpointOverlayLabels';
 import {
   VERDICT_HEX_NUM,
-  buildCorridorTerrain,
   elevationToWorldY,
   updateRoadRibbonColors,
-  type CheckpointWorldPos,
-  type ElevationBounds,
+  updateTerrainSnowcapColors,
 } from './buildCorridorTerrain';
+import { disposeSceneResources } from './terrainAtmosphere';
+import { applyCameraPreset, attachTerrainInputAndResize } from './terrainOrbit';
 import {
-  addAlpineLights,
-  buildFreezingPlaneGroup,
-  buildSnowParticles,
-  createBeaconMeshes,
-  disposeSceneResources,
-  type BeaconRefs,
-} from './terrainAtmosphere';
-import { attachTerrainInputAndResize, type OrbitControllerState } from './terrainOrbit';
+  buildPassSceneObjects,
+  resolveTurnBackTarget,
+  stepTerrainFrame,
+  type SceneMutableState,
+} from './terrainSceneLoop';
 
 interface MountainPass3DProps {
   corridor: CorridorDefinition;
   activeSlot: HourlyTimelineSlot;
   selectedCheckpointId: string;
   onSelectCheckpoint: (id: string) => void;
+  safeAlternativeCheckpointId: string | null;
+  corridorVerdict: Verdict;
   maxSnowfallCm: number;
+  minVisibilityM: number;
+  cameraPreset: CameraPreset;
+  presetSignal: number;
   resetSignal: number;
   lang: Language;
   onWebGLFailed: () => void;
 }
-
-const DEFAULT_THETA = 0.56;
-const DEFAULT_PHI = 1.07;
-const DEFAULT_RADIUS = 19.8;
 
 export function MountainPass3D({
   corridor,
   activeSlot,
   selectedCheckpointId,
   onSelectCheckpoint,
+  safeAlternativeCheckpointId,
+  corridorVerdict,
   maxSnowfallCm,
+  minVisibilityM,
+  cameraPreset,
+  presetSignal,
   resetSignal,
   lang,
   onWebGLFailed,
 }: MountainPass3DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const labelElsRef = useRef<Record<string, HTMLButtonElement | null>>({});
-  const sceneRefs = useRef<{
-    bounds: ElevationBounds;
-    roadGeo: THREE.TubeGeometry;
-    beacons: BeaconRefs[];
-    targetFreezingY: number;
-    targetSnowOpacity: number;
-    orbit: OrbitControllerState;
-    checkpointPositions: CheckpointWorldPos[];
-    resetView: () => void;
-  } | null>(null);
-
+  const sceneRefs = useRef<SceneMutableState | null>(null);
   const onWebGLFailedRef = useRef(onWebGLFailed);
   onWebGLFailedRef.current = onWebGLFailed;
 
@@ -90,142 +83,46 @@ export function MountainPass3D({
     renderer.domElement.style.height = '100%';
     container.appendChild(renderer.domElement);
 
-    const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x090b0e, 0.032);
-    addAlpineLights(scene);
+    const built = buildPassSceneObjects({
+      corridor,
+      activeSlot,
+      safeAlternativeCheckpointId,
+      corridorVerdict,
+      maxSnowfallCm,
+      initW,
+      initH,
+    });
+    sceneRefs.current = built.mutableState;
 
-    const camera = new THREE.PerspectiveCamera(42, initW / initH, 0.1, 100);
-    const target = new THREE.Vector3(0, 2.55, 0);
-    const orbit: OrbitControllerState = {
-      theta: DEFAULT_THETA,
-      phi: DEFAULT_PHI,
-      radius: initW < 520 ? DEFAULT_RADIUS + 4.0 : DEFAULT_RADIUS,
-      dragging: false,
-      userInteracted: false,
-      goalTheta: null,
-      goalTargetX: null,
-    };
-
-    const built = buildCorridorTerrain(corridor);
-    scene.add(
-      new THREE.Mesh(
-        built.terrainGeometry,
-        new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.08 }),
-      ),
-    );
-    const wireMesh = new THREE.Mesh(
-      built.wireframeGeometry,
-      new THREE.MeshBasicMaterial({
-        color: 0x64748b,
-        wireframe: true,
-        transparent: true,
-        opacity: 0.08,
-      }),
-    );
-    wireMesh.position.y = 0.015;
-    scene.add(wireMesh);
-
-    const roadMesh = new THREE.Mesh(
-      built.roadGeometry,
-      new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.35,
-        metalness: 0.15,
-        emissive: new THREE.Color(0x111827),
-        emissiveIntensity: 0.4,
-      }),
-    );
-    updateRoadRibbonColors(built.roadGeometry, corridor, activeSlot);
-    scene.add(roadMesh);
-
-    const freezingGroup = buildFreezingPlaneGroup();
-    const initialFreezeY = elevationToWorldY(activeSlot.corridorFreezingLevelM, built.bounds);
-    freezingGroup.position.y = initialFreezeY;
-    scene.add(freezingGroup);
-
-    const snowPoints = buildSnowParticles(420);
-    scene.add(snowPoints);
-    const beacons = createBeaconMeshes(scene, built.checkpointPositions);
-
-    sceneRefs.current = {
-      bounds: built.bounds,
-      roadGeo: built.roadGeometry,
-      beacons,
-      targetFreezingY: initialFreezeY,
-      targetSnowOpacity: maxSnowfallCm > 0 ? Math.min(0.85, 0.25 + maxSnowfallCm * 0.35) : 0,
-      orbit,
-      checkpointPositions: built.checkpointPositions,
-      resetView: () => {
-        orbit.goalTheta = DEFAULT_THETA;
-        orbit.goalTargetX = 0;
-        orbit.phi = DEFAULT_PHI;
-        orbit.radius = container.clientWidth < 520 ? DEFAULT_RADIUS + 4.0 : DEFAULT_RADIUS;
-      },
-    };
-
-    const detachInput = attachTerrainInputAndResize(container, renderer, camera, orbit);
+    const detachInput = attachTerrainInputAndResize(container, renderer, built.camera, built.orbit);
     const projVec = new THREE.Vector3();
     let rafId = 0;
+    const startMs = performance.now();
 
     const animate = () => {
       rafId = window.requestAnimationFrame(animate);
       const state = sceneRefs.current;
       if (!state) return;
-
-      if (!orbit.dragging && !orbit.userInteracted && orbit.goalTheta === null)
-        orbit.theta += 0.00055;
-      if (orbit.goalTheta !== null) {
-        orbit.theta += (orbit.goalTheta - orbit.theta) * 0.08;
-        if (Math.abs(orbit.goalTheta - orbit.theta) < 0.003) orbit.goalTheta = null;
-      }
-      if (orbit.goalTargetX !== null) {
-        target.x += (orbit.goalTargetX - target.x) * 0.08;
-        if (Math.abs(orbit.goalTargetX - target.x) < 0.02) orbit.goalTargetX = null;
-      }
-
-      freezingGroup.position.y += (state.targetFreezingY - freezingGroup.position.y) * 0.14;
-      const snowMat = snowPoints.material as THREE.PointsMaterial;
-      snowMat.opacity += (state.targetSnowOpacity - snowMat.opacity) * 0.08;
-      if (snowMat.opacity > 0.02) {
-        const snowPos = snowPoints.geometry.attributes['position'] as THREE.BufferAttribute;
-        for (let i = 0; i < snowPos.count; i++) {
-          const sy = snowPos.getY(i) - 0.028;
-          snowPos.setY(i, sy < 0.1 ? 9.2 : sy);
-        }
-        snowPos.needsUpdate = true;
-      }
-
-      camera.position.set(
-        target.x + orbit.radius * Math.sin(orbit.phi) * Math.sin(orbit.theta),
-        target.y + orbit.radius * Math.cos(orbit.phi),
-        target.z + orbit.radius * Math.sin(orbit.phi) * Math.cos(orbit.theta),
-      );
-      camera.lookAt(target);
-      renderer.render(scene, camera);
-
-      const cw = container.clientWidth;
-      const ch = container.clientHeight;
-      for (const b of state.beacons) {
-        const el = labelElsRef.current[b.checkpointId];
-        if (!el) continue;
-        projVec.copy(b.worldPos).project(camera);
-        if (projVec.z <= -1 || projVec.z >= 1) {
-          el.style.opacity = '0';
-          continue;
-        }
-        const halfW = Math.max(56, el.offsetWidth / 2 + 12);
-        const sx = Math.max(halfW, Math.min(cw - halfW, (projVec.x * 0.5 + 0.5) * cw));
-        const sy = Math.max(36, Math.min(ch - 16, (-projVec.y * 0.5 + 0.5) * ch));
-        el.style.opacity = '1';
-        el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -100%)`;
-      }
+      stepTerrainFrame({
+        state,
+        target: built.target,
+        camera: built.camera,
+        freezingGroup: built.freezingGroup,
+        fog: built.fog,
+        snowPoints: built.snowPoints,
+        container,
+        labelEls: labelElsRef.current,
+        projVec,
+        elapsedSec: (performance.now() - startMs) * 0.001,
+      });
+      renderer.render(built.scene, built.camera);
     };
     animate();
 
     return () => {
       window.cancelAnimationFrame(rafId);
       detachInput();
-      disposeSceneResources(scene, renderer);
+      disposeSceneResources(built.scene, renderer);
       if (renderer.domElement.parentNode === container) container.removeChild(renderer.domElement);
       sceneRefs.current = null;
     };
@@ -235,8 +132,25 @@ export function MountainPass3D({
     const state = sceneRefs.current;
     if (!state) return;
     updateRoadRibbonColors(state.roadGeo, corridor, activeSlot);
-    state.targetFreezingY = elevationToWorldY(activeSlot.corridorFreezingLevelM, state.bounds);
-    state.targetSnowOpacity = maxSnowfallCm > 0 ? Math.min(0.85, 0.25 + maxSnowfallCm * 0.35) : 0;
+    const freezeY = elevationToWorldY(activeSlot.corridorFreezingLevelM, state.bounds);
+    state.targetFreezingY = freezeY;
+    if (Math.abs(freezeY - state.lastSnowcapY) > 0.025) {
+      updateTerrainSnowcapColors(state.terrainGeo, freezeY);
+      state.lastSnowcapY = freezeY;
+    }
+    const visRatio = Math.max(0, Math.min(1, 1 - (minVisibilityM - 1000) / 8000));
+    const snowRatio = Math.max(0, Math.min(1, maxSnowfallCm / 2.5));
+    state.stormIntensity = Math.max(visRatio * 0.7, snowRatio);
+    state.targetFogDensity = 0.024 + state.stormIntensity * 0.036;
+    state.targetSnowOpacity = maxSnowfallCm > 0 ? Math.min(0.9, 0.28 + maxSnowfallCm * 0.35) : 0;
+
+    const tb = resolveTurnBackTarget(
+      state.checkpointPositions,
+      safeAlternativeCheckpointId,
+      corridorVerdict,
+    );
+    state.haloPos = tb.pos;
+    state.haloHardStop = tb.isHardStop;
 
     for (const b of state.beacons) {
       const cpEval = activeSlot.checkpoints.find((c) => c.checkpointId === b.checkpointId);
@@ -247,11 +161,28 @@ export function MountainPass3D({
       (b.ring.material as THREE.MeshBasicMaterial).opacity = isSelected ? 0.9 : 0;
       (b.stem.material as THREE.MeshBasicMaterial).color.setHex(isSelected ? 0x38bdf8 : 0x94a3b8);
     }
-  }, [corridor, activeSlot, selectedCheckpointId, maxSnowfallCm]);
+  }, [
+    corridor,
+    activeSlot,
+    selectedCheckpointId,
+    safeAlternativeCheckpointId,
+    corridorVerdict,
+    maxSnowfallCm,
+    minVisibilityM,
+  ]);
 
   useEffect(() => {
-    if (resetSignal > 0 && sceneRefs.current) sceneRefs.current.resetView();
-  }, [resetSignal]);
+    const state = sceneRefs.current;
+    const container = containerRef.current;
+    if (!state || !container || (presetSignal === 0 && resetSignal === 0)) return;
+    applyCameraPreset(
+      state.orbit,
+      cameraPreset,
+      container.clientWidth,
+      state.targetFreezingY,
+      state.checkpointPositions,
+    );
+  }, [cameraPreset, presetSignal, resetSignal]);
 
   const handleLabelClick = (cpId: string) => {
     onSelectCheckpoint(cpId);

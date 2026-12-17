@@ -10,7 +10,14 @@ import { motion } from 'framer-motion';
 import { Radio, WifiOff } from 'lucide-react';
 import { useState } from 'react';
 import { SURFACE_HAZARD_LABELS, UI_COPY, VERDICT_SHORT_LABELS } from '../lib/i18n';
-import type { DemoMode, EvaluateApiResponse, InspectorTelemetry, Language } from '../lib/types';
+import type {
+  AdvisorMode,
+  CedarAuditEntry,
+  DemoMode,
+  EvaluateApiResponse,
+  InspectorTelemetry,
+  Language,
+} from '../lib/types';
 import { VERDICT_STYLES } from '../lib/verdictTheme';
 import { AdvisorTab } from './AdvisorTab';
 import { AwsInspectorTab } from './AwsInspectorTab';
@@ -37,7 +44,15 @@ interface TelemetryRailProps {
     note: string;
     idempotencyKey?: string;
   }) => Promise<void>;
-  onAdvisorTelemetry: (endpoint: string, latencyMs: number) => void;
+  onAdvisorTelemetry: (
+    endpoint: string,
+    latencyMs: number,
+    audit?: {
+      cedarAudit: CedarAuditEntry[];
+      advisorMode: AdvisorMode;
+      engineLabel: string;
+    },
+  ) => void;
 }
 
 export function TelemetryRail({
@@ -69,7 +84,7 @@ export function TelemetryRail({
   const selectedStyle = VERDICT_STYLES[selectedEval?.verdict ?? 'GO'];
 
   return (
-    <aside className="flex flex-col border-t border-white/[0.08] bg-[#0D1117] lg:h-full lg:border-t-0 lg:border-l">
+    <aside className="flex flex-col border-t border-white/[0.08] bg-[#0D1117] lg:h-full lg:min-h-0 lg:overflow-hidden lg:border-t-0 lg:border-l">
       <div className="border-b border-white/[0.08] p-4">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">

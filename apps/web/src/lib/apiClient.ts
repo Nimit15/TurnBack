@@ -1,6 +1,8 @@
 import type { ReportType, VehicleClass } from '@turnback/contracts';
 import type {
   Advise503Response,
+  AdvisorApiResponse,
+  AdvisorResult,
   CorridorSummaryItem,
   CreateReportApiResponse,
   DemoMode,
@@ -117,6 +119,34 @@ export async function submitFieldReport(params: {
   return { statusCode: res.status, data: payload, latencyMs };
 }
 
+export function buildReportFeedback(res: {
+  statusCode: number;
+  data: CreateReportApiResponse;
+  latencyMs: number;
+  key: string;
+  corridorId: string;
+}) {
+  const outcome = res.data.duplicateIgnored
+    ? ('200 DUPLICATE_IGNORED' as const)
+    : ('201 CREATED' as const);
+  const feedback = res.data.duplicateIgnored
+    ? `HTTP 200 DUPLICATE_IGNORED (${res.key.slice(0, 16)}...) — preserved`
+    : `HTTP 201 CREATED (${res.data.report.reportId.slice(0, 14)})`;
+  return {
+    feedback,
+    endpoint: `POST /corridors/${res.corridorId}/reports`,
+    latencyMs: res.latencyMs,
+    storageBackend: res.data.storageBackend,
+    lastReportAction: {
+      statusCode: res.statusCode,
+      outcome,
+      idempotencyKeyPreview: res.key.slice(0, 22),
+      reportId: res.data.report.reportId,
+      atIso: new Date().toISOString(),
+    },
+  };
+}
+
 export async function requestAdvisor(params: {
   corridorId: string;
   vehicle: VehicleClass;
@@ -124,7 +154,7 @@ export async function requestAdvisor(params: {
   departHourIst: string;
   question: string;
   mode: DemoMode;
-}): Promise<{ statusCode: number; payload: Advise503Response; latencyMs: number }> {
+}): Promise<AdvisorResult> {
   const started = performance.now();
   const apiMode =
     params.mode === 'barrier_demo'
@@ -148,6 +178,19 @@ export async function requestAdvisor(params: {
     },
   );
   const latencyMs = Math.max(1, Math.round(performance.now() - started));
-  const payload = (await res.json()) as Advise503Response;
-  return { statusCode: res.status, payload, latencyMs };
+  const raw = (await res.json()) as AdvisorApiResponse | Advise503Response;
+  if (res.ok) {
+    return {
+      statusCode: res.status,
+      latencyMs,
+      ok: true,
+      data: raw as AdvisorApiResponse,
+    };
+  }
+  return {
+    statusCode: res.status,
+    latencyMs,
+    ok: false,
+    error: raw as Advise503Response,
+  };
 }

@@ -178,7 +178,7 @@ describe('AWS Lambda HTTP API v2 & Ingestor adapters', () => {
     expect(JSON.parse(badJsonRes.body ?? '{}')).toMatchObject({ code: 'invalid_json' });
   });
 
-  it('advisorLambda returns fail-closed 503 advisor_unavailable with deterministic fallback fields', async () => {
+  it('advisorLambda returns 200 CEDAR_POLICY_ONLY with live Cedar trace and CORS headers when no LLM key is configured', async () => {
     const repo = new LocalStorageRepository();
     const handler = createAdvisorLambdaHandler(() => ({
       repo,
@@ -192,19 +192,26 @@ describe('AWS Lambda HTTP API v2 & Ingestor adapters', () => {
         body: JSON.stringify({
           vehicle: '2WD_HATCH',
           snowChains: false,
-          departHourIst: '2026-12-06T09:00',
-          question: 'Can I cross Atal Tunnel at 2 PM?',
+          departHourIst: '2026-12-06T16:00',
+          question: 'Can I cross Atal Tunnel at 4 PM?',
           mode: 'DEC6_REPLAY',
         }),
       }),
     );
 
-    expect(res.statusCode).toBe(503);
+    expect(res.statusCode).toBe(200);
     expect(res.headers?.['access-control-allow-origin']).toBe('http://localhost:3000');
     expect(JSON.parse(res.body ?? '{}')).toMatchObject({
-      code: 'advisor_unavailable',
-      turnBackTimeIst: '2026-12-06T12:15',
-      cedarAuditTrace: [],
+      corridorId: 'manali-sissu',
+      advisorMode: 'CEDAR_POLICY_ONLY',
+      referencedVerdict: 'DO_NOT_CROSS',
+      cedarAudit: expect.arrayContaining([
+        expect.objectContaining({
+          action: 'recommend_crossing',
+          decision: 'DENY',
+          policyId: 'forbid-do-not-cross',
+        }),
+      ]),
     });
   });
 

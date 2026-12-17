@@ -16,6 +16,7 @@
     "@aws-sdk/client-dynamodb": "^3.1192.0",
     "@aws-sdk/client-sts": "^3.1192.0",
     "@aws-sdk/lib-dynamodb": "^3.1192.0",
+    "@turnback/advisor": "*",
     "@turnback/contracts": "*",
     "@turnback/core": "*",
     "zod": "^4.6.7"

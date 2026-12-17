@@ -13,6 +13,13 @@ export interface BeaconRefs {
   ring: THREE.Mesh;
 }
 
+export interface TurnBackHaloRefs {
+  group: THREE.Group;
+  innerRing: THREE.Mesh;
+  outerRing: THREE.Mesh;
+  pillar: THREE.Mesh;
+}
+
 export function buildFreezingPlaneGroup(): THREE.Group {
   const group = new THREE.Group();
   const planeGeo = new THREE.PlaneGeometry(WORLD_WIDTH + 1.5, WORLD_DEPTH + 1.5);
@@ -122,6 +129,81 @@ export function createBeaconMeshes(
       ring,
     };
   });
+}
+
+export function createTurnBackHalo(scene: THREE.Scene): TurnBackHaloRefs {
+  const group = new THREE.Group();
+
+  const innerGeo = new THREE.RingGeometry(0.32, 0.48, 36);
+  innerGeo.rotateX(-Math.PI / 2);
+  const innerRing = new THREE.Mesh(
+    innerGeo,
+    new THREE.MeshBasicMaterial({
+      color: 0xf59e0b,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+  );
+  group.add(innerRing);
+
+  const outerGeo = new THREE.RingGeometry(0.56, 0.68, 36);
+  outerGeo.rotateX(-Math.PI / 2);
+  const outerRing = new THREE.Mesh(
+    outerGeo,
+    new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.7,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+  );
+  group.add(outerRing);
+
+  const pillar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06, 0.16, 1.35, 16, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: 0xf59e0b,
+      transparent: true,
+      opacity: 0.22,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+  );
+  pillar.position.y = 0.68;
+  group.add(pillar);
+
+  group.visible = false;
+  scene.add(group);
+  return { group, innerRing, outerRing, pillar };
+}
+
+export function updateTurnBackHalo(
+  halo: TurnBackHaloRefs,
+  targetPos: CheckpointWorldPos | null,
+  isHardStop: boolean,
+  elapsedSec: number,
+): void {
+  if (!targetPos) {
+    halo.group.visible = false;
+    return;
+  }
+  halo.group.visible = true;
+  halo.group.position.set(targetPos.x, targetPos.y + 0.08, targetPos.z);
+
+  const pulse = 0.5 + 0.5 * Math.sin(elapsedSec * 3.4);
+  const innerHex = isHardStop ? 0xef4444 : 0xf59e0b;
+  const outerHex = isHardStop ? 0xf97316 : 0x38bdf8;
+  (halo.innerRing.material as THREE.MeshBasicMaterial).color.setHex(innerHex);
+  (halo.outerRing.material as THREE.MeshBasicMaterial).color.setHex(outerHex);
+  (halo.pillar.material as THREE.MeshBasicMaterial).color.setHex(innerHex);
+
+  const outerScale = 0.94 + pulse * 0.32;
+  halo.outerRing.scale.set(outerScale, 1, outerScale);
+  (halo.outerRing.material as THREE.MeshBasicMaterial).opacity = 0.35 + (1 - pulse) * 0.45;
+  (halo.innerRing.material as THREE.MeshBasicMaterial).opacity = 0.72 + pulse * 0.28;
 }
 
 export function addAlpineLights(scene: THREE.Scene): void {

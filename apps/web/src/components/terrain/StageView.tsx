@@ -1,8 +1,8 @@
 'use client';
 
-import type { CorridorDefinition, HourlyTimelineSlot } from '@turnback/contracts';
+import type { CorridorDefinition, HourlyTimelineSlot, Verdict } from '@turnback/contracts';
 import { useEffect, useState } from 'react';
-import type { Language } from '../../lib/types';
+import type { CameraPreset, Language } from '../../lib/types';
 import { ElevationMobileList } from '../ElevationMobileList';
 import { ElevationSvgChart } from '../ElevationSvgChart';
 import { MountainPass3D } from './MountainPass3D';
@@ -14,9 +14,14 @@ interface StageViewProps {
   activeSlot: HourlyTimelineSlot;
   selectedCheckpointId: string;
   onSelectCheckpoint: (id: string) => void;
+  safeAlternativeCheckpointId: string | null;
+  corridorVerdict: Verdict;
   maxSnowfallCm: number;
+  minVisibilityM: number;
   viewMode: '3d' | '2d';
   onForce2D: () => void;
+  cameraPreset: CameraPreset;
+  presetSignal: number;
   resetSignal: number;
   lang: Language;
 }
@@ -26,9 +31,14 @@ export function StageView({
   activeSlot,
   selectedCheckpointId,
   onSelectCheckpoint,
+  safeAlternativeCheckpointId,
+  corridorVerdict,
   maxSnowfallCm,
+  minVisibilityM,
   viewMode,
   onForce2D,
+  cameraPreset,
+  presetSignal,
   resetSignal,
   lang,
 }: StageViewProps) {
@@ -81,7 +91,12 @@ export function StageView({
       activeSlot={activeSlot}
       selectedCheckpointId={selectedCheckpointId}
       onSelectCheckpoint={onSelectCheckpoint}
+      safeAlternativeCheckpointId={safeAlternativeCheckpointId}
+      corridorVerdict={corridorVerdict}
       maxSnowfallCm={maxSnowfallCm}
+      minVisibilityM={minVisibilityM}
+      cameraPreset={cameraPreset}
+      presetSignal={presetSignal}
       resetSignal={resetSignal}
       lang={lang}
       onWebGLFailed={() => {

@@ -1,66 +1,14 @@
-import type { ReportType, SurfaceHazard, VehicleClass, Verdict } from '@turnback/contracts';
-import type { DemoMode, Language } from './types';
+import {
+  REPORT_TYPE_LABELS,
+  SURFACE_HAZARD_LABELS,
+  VERDICT_SHORT_LABELS,
+  type UiCopyShape,
+} from './i18nLabels';
+import type { Language } from './types';
 
-export const UI_COPY: Record<
-  Language,
-  {
-    subtitle: string;
-    demoBarLabel: string;
-    modes: Record<DemoMode, string>;
-    modesShort: Record<DemoMode, string>;
-    replayBannerTitle: string;
-    replayBannerDetail: string;
-    vehicleLabel: string;
-    vehicles: Record<VehicleClass, string>;
-    vehiclesShort: Record<VehicleClass, string>;
-    chainsLabel: string;
-    chainsShort: string;
-    chainsOn: string;
-    chainsOff: string;
-    departLabel: string;
-    departShort: string;
-    turnBackHeading: string;
-    peakRiskLabel: string;
-    updatedAgo: (mins: number) => string;
-    doNotProceed: string;
-    safeAlternativePrefix: string;
-    safeUntil: string;
-    downloadCard: string;
-    offlineCardShort: string;
-    offlineReady: string;
-    resetView: string;
-    browserOffline: string;
-    elevationTitle: string;
-    freezingLevelLabel: string;
-    scrubberHourLabel: string;
-    playLabel: string;
-    pauseLabel: string;
-    noSignal: string;
-    tempLabel: string;
-    soilTempLabel: string;
-    snowfallLabel: string;
-    visibilityLabel: string;
-    hazardLabel: string;
-    riskScoreLabel: string;
-    tabs: {
-      reports: string;
-      advisor: string;
-      inspector: string;
-    };
-    reportFormTitle: string;
-    checkpointLabel: string;
-    reportTypeLabel: string;
-    notePlaceholder: string;
-    submitReport: string;
-    retryDuplicate: string;
-    ignoredForSafety: string;
-    noReports: string;
-    advisorOfflineTitle: string;
-    advisorAskBtn: string;
-    advisorInputPlaceholder: string;
-    footerDisclaimer: string;
-  }
-> = {
+export { REPORT_TYPE_LABELS, SURFACE_HAZARD_LABELS, VERDICT_SHORT_LABELS };
+
+export const UI_COPY: Record<Language, UiCopyShape> = {
   en: {
     subtitle: 'Himalayan Black-Ice & Turn-Back Planner',
     demoBarLabel: 'Scenario',
@@ -104,6 +52,12 @@ export const UI_COPY: Record<
     offlineCardShort: 'Offline Card',
     offlineReady: 'Offline Cache Ready',
     resetView: 'Reset View',
+    cameraPresets: {
+      overview: 'Overview',
+      freeze: 'Freeze Line',
+      summit: 'Summit',
+    },
+    turnBackTickLabel: 'Turn-Back',
     browserOffline: 'Offline Mode — Using Cached Evaluation',
     elevationTitle: 'Corridor Elevation Profile & 0°C Freezing-Level Scrubber',
     freezingLevelLabel: '0°C Freezing Level',
@@ -130,7 +84,7 @@ export const UI_COPY: Record<
     retryDuplicate: 'Test Duplicate Retry (Same Key)',
     ignoredForSafety: 'Ignored for safety clearance',
     noReports: 'No field reports logged for this corridor yet.',
-    advisorOfflineTitle: 'Advisor offline (Step 4) — deterministic Turn-Back Clock remains active',
+    advisorOfflineTitle: 'Advisor offline — deterministic Turn-Back Clock remains active',
     advisorAskBtn: 'Ask Advisor',
     advisorInputPlaceholder: 'Ask about this corridor, chains, or safe snow stops...',
     footerDisclaimer:
@@ -178,6 +132,12 @@ export const UI_COPY: Record<
     offlineCardShort: 'ऑफ़लाइन कार्ड',
     offlineReady: 'ऑफ़लाइन कैश तैयार',
     resetView: 'व्यू रीसेट',
+    cameraPresets: {
+      overview: 'ओवरव्यू',
+      freeze: 'फ़्रीज़ लाइन',
+      summit: 'शिखर',
+    },
+    turnBackTickLabel: 'वापसी',
     browserOffline: 'ऑफ़लाइन मोड — कैश डेटा सक्रिय',
     elevationTitle: 'ऊंचाई प्रोफ़ाइल और 0°C फ़्रीज़िंग-लेवल स्क्रबर',
     freezingLevelLabel: '0°C फ़्रीज़िंग स्तर',
@@ -204,48 +164,10 @@ export const UI_COPY: Record<
     retryDuplicate: 'डुप्लिकेट रीट्राई टेस्ट (वही कुंजी)',
     ignoredForSafety: 'सुरक्षा कारणों से अनदेखा',
     noReports: 'इस मार्ग के लिए अभी कोई फ़ील्ड रिपोर्ट नहीं है।',
-    advisorOfflineTitle: 'सलाहकार ऑफ़लाइन (Step 4) — सटीक टर्न-बैक क्लॉक सक्रिय है',
+    advisorOfflineTitle: 'सलाहकार ऑफ़लाइन — सटीक टर्न-बैक क्लॉक सक्रिय है',
     advisorAskBtn: 'सलाह पूछें',
     advisorInputPlaceholder: 'सुरक्षित स्टॉप या स्नो चेन के बारे में पूछें...',
     footerDisclaimer:
       'मौसम डेटा Open-Meteo (CC BY 4.0) द्वारा · यह मौसम-आधारित ब्लैक-आइस अनुमान है, सड़क सेंसर नहीं। पुलिस बैरिकेड और स्थानीय प्रशासन के निर्देश हमेशा सर्वोपरि हैं।',
-  },
-};
-
-export const REPORT_TYPE_LABELS: Record<Language, Record<ReportType, string>> = {
-  en: {
-    POLICE_4X4_ONLY: 'Police 4×4 / Chains Checkpost',
-    BLACK_ICE_SKID: 'Black Ice / Vehicle Skid',
-    ROAD_BLOCKED: 'Road Blocked / Closed',
-    ROAD_OPEN: 'Road Open / Clear',
-  },
-  hi: {
-    POLICE_4X4_ONLY: 'पुलिस 4×4 / चेन बैरिकेड',
-    BLACK_ICE_SKID: 'ब्लैक आइस / फिसलन',
-    ROAD_BLOCKED: 'सड़क बंद / अवरुद्ध',
-    ROAD_OPEN: 'सड़क खुली है',
-  },
-};
-
-export const SURFACE_HAZARD_LABELS: Record<SurfaceHazard, string> = {
-  DRY: 'Dry Surface',
-  WET_SLIPPERY: 'Wet / Frost Slippery',
-  MELT_REFREEZE_BLACK_ICE: 'Melt-Refreeze Black Ice',
-  HARD_SNOWPACK_ICE: 'Hard Sub-Zero Snowpack',
-  HEAVY_SNOW_LOW_VIS: 'Heavy Snow / Low Vis',
-};
-
-export const VERDICT_SHORT_LABELS: Record<Language, Record<Verdict, string>> = {
-  en: {
-    GO: 'GO',
-    CAUTION: 'CAUTION',
-    '4X4_ONLY': '4×4 ONLY',
-    DO_NOT_CROSS: 'DO NOT CROSS',
-  },
-  hi: {
-    GO: 'सुरक्षित (GO)',
-    CAUTION: 'सावधान (CAUTION)',
-    '4X4_ONLY': 'केवल 4×4',
-    DO_NOT_CROSS: 'पार न करें',
   },
 };

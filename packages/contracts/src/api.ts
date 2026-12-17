@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ReportTypeSchema, VehicleClassSchema, VerdictSchema } from './enums.js';
+import { SafeAlternativeSchema } from './evaluation.js';
 import { FieldReportSchema } from './report.js';
 import { IstHourStringSchema } from './weather.js';
 
@@ -34,16 +35,25 @@ export const CedarAuditEntrySchema = z.object({
   reason: z.string().min(1),
   evaluatedAtUtc: z.string().min(1),
   policyId: z.string().min(1).optional(),
+  principalVehicle: VehicleClassSchema.optional(),
+  corridorVerdict: VerdictSchema.optional(),
 });
 export type CedarAuditEntry = z.infer<typeof CedarAuditEntrySchema>;
+
+export const AdvisorModeSchema = z.enum(['STRANDS_CEDAR_LLM', 'CEDAR_POLICY_ONLY']);
+export type AdvisorMode = z.infer<typeof AdvisorModeSchema>;
 
 export const AdvisorResponseSchema = z.object({
   corridorId: z.string().min(1),
   advice: z.string().min(1),
   referencedTurnBackTimeIst: z.string().nullable(),
   referencedVerdict: VerdictSchema,
+  safeAlternative: SafeAlternativeSchema.nullable().optional(),
   cedarAudit: z.array(CedarAuditEntrySchema),
   modelId: z.string().min(1),
+  advisorMode: AdvisorModeSchema.default('CEDAR_POLICY_ONLY'),
+  engineLabel: z.string().min(1).default('AWS Strands SDK + AWS Cedar'),
+  notice: z.string().min(1).optional(),
   generatedAtUtc: z.string().min(1),
 });
 export type AdvisorResponse = z.infer<typeof AdvisorResponseSchema>;

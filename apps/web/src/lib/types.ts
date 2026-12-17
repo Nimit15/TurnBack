@@ -1,4 +1,6 @@
 import type {
+  AdvisorMode,
+  CedarAuditEntry,
   CorridorDefinition,
   DecayedFieldReport,
   EvaluationResult,
@@ -10,6 +12,7 @@ import type {
 
 export type DemoMode = 'live' | 'dec6_replay' | 'barrier_demo';
 export type Language = 'en' | 'hi';
+export type CameraPreset = 'overview' | 'freeze' | 'summit';
 
 export interface TelemetryPoint {
   timeIst: string;
@@ -47,13 +50,36 @@ export interface CreateReportApiResponse {
   report: FieldReport;
 }
 
+export interface AdvisorApiResponse {
+  corridorId: string;
+  advice: string;
+  referencedTurnBackTimeIst: string | null;
+  referencedVerdict: Verdict;
+  safeAlternative?: SafeAlternative | null;
+  cedarAudit: CedarAuditEntry[];
+  modelId: string;
+  advisorMode: AdvisorMode;
+  engineLabel: string;
+  notice?: string;
+  generatedAtUtc: string;
+}
+
 export interface Advise503Response {
   code: 'advisor_unavailable';
   message: string;
+  advisorMode?: AdvisorMode;
   deterministicVerdict: Verdict;
   turnBackTimeIst: string | null;
   safeAlternative: SafeAlternative | null;
-  cedarAuditTrace: unknown[];
+  cedarAuditTrace: CedarAuditEntry[];
+}
+
+export interface AdvisorResult {
+  statusCode: number;
+  latencyMs: number;
+  ok: boolean;
+  data?: AdvisorApiResponse;
+  error?: Advise503Response;
 }
 
 export interface InspectorTelemetry {
@@ -68,6 +94,9 @@ export interface InspectorTelemetry {
     reportId?: string;
     atIso: string;
   } | null;
+  lastAdvisorAudit: CedarAuditEntry[];
+  lastAdvisorMode: AdvisorMode | null;
+  lastAdvisorEngine: string | null;
 }
 
-export type { DecayedFieldReport, SurfaceHazard, Verdict };
+export type { AdvisorMode, CedarAuditEntry, DecayedFieldReport, SurfaceHazard, Verdict };

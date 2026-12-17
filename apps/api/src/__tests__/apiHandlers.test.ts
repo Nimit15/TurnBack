@@ -336,9 +336,9 @@ describe('@turnback/api handlers & LocalStorageRepository', () => {
     expect(badEvalQuery.statusCode).toBe(400);
   });
 
-  it('POST /corridors/:id/advise returns fail-closed 503 advisor_unavailable with deterministic fallback fields', async () => {
+  it('POST /corridors/:id/advise returns 200 CEDAR_POLICY_ONLY with live Cedar PERMIT/FORBID trace when no LLM key is set', async () => {
     const { deps } = buildDeps();
-    const res = await handleApiRequest(
+    const morningRes = await handleApiRequest(
       {
         method: 'POST',
         path: '/corridors/manali-sissu/advise',
@@ -348,7 +348,7 @@ describe('@turnback/api handlers & LocalStorageRepository', () => {
           vehicle: '2WD_HATCH',
           snowChains: false,
           departHourIst: '2026-12-06T09:00',
-          question: 'Can I cross Atal Tunnel at 2 PM?',
+          question: 'Where is the safest snow stop for my car?',
           mode: 'DEC6_REPLAY',
         },
         clientIp: '127.0.0.1',
@@ -356,12 +356,55 @@ describe('@turnback/api handlers & LocalStorageRepository', () => {
       deps,
     );
 
-    expect(res.statusCode).toBe(503);
-    expect(res.body).toMatchObject({
-      code: 'advisor_unavailable',
-      deterministicVerdict: expect.any(String),
-      turnBackTimeIst: '2026-12-06T12:15',
-      cedarAuditTrace: [],
+    expect(morningRes.statusCode).toBe(200);
+    expect(morningRes.body).toMatchObject({
+      corridorId: 'manali-sissu',
+      advisorMode: 'CEDAR_POLICY_ONLY',
+      referencedTurnBackTimeIst: '2026-12-06T12:15',
+      cedarAudit: expect.arrayContaining([
+        expect.objectContaining({
+          action: 'recommend_crossing',
+          decision: 'ALLOW',
+          policyId: 'permit-safe-crossing',
+        }),
+      ]),
+    });
+
+    const afternoonRes = await handleApiRequest(
+      {
+        method: 'POST',
+        path: '/corridors/manali-sissu/advise',
+        query: {},
+        headers: {},
+        body: {
+          vehicle: '2WD_HATCH',
+          snowChains: false,
+          departHourIst: '2026-12-06T09:00',
+          question: 'Can I drive my 2WD hatchback to Sissu at 4 PM?',
+          mode: 'DEC6_REPLAY',
+        },
+        clientIp: '127.0.0.1',
+      },
+      deps,
+    );
+
+    expect(afternoonRes.statusCode).toBe(200);
+    expect(afternoonRes.body).toMatchObject({
+      corridorId: 'manali-sissu',
+      advisorMode: 'CEDAR_POLICY_ONLY',
+      referencedVerdict: 'DO_NOT_CROSS',
+      cedarAudit: expect.arrayContaining([
+        expect.objectContaining({
+          action: 'recommend_crossing',
+          decision: 'DENY',
+          policyId: 'forbid-do-not-cross',
+        }),
+        expect.objectContaining({
+          action: 'recommend_safe_alternative',
+          decision: 'ALLOW',
+          policyId: 'permit-safe-alternative',
+        }),
+      ]),
     });
   });
 

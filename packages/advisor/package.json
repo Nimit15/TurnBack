@@ -9,5 +9,14 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc --emitDeclarationOnly --outDir dist"
+  },
+  "dependencies": {
+    "@cedar-policy/cedar-wasm": "^4.16.0",
+    "@google/genai": "^2.32.0",
+    "@strands-agents/sdk": "^1.29.0",
+    "@turnback/contracts": "*",
+    "@turnback/core": "*",
+    "openai": "^6.49.0",
+    "zod": "^4.6.7"
   }
 }

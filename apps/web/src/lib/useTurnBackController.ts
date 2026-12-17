@@ -5,6 +5,7 @@ import { CORRIDORS } from '@turnback/core';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ApiHttpError,
+  buildReportFeedback,
   fetchCorridorEvaluation,
   fetchCorridors,
   loadEvaluationFromCache,
@@ -17,6 +18,17 @@ import type {
   InspectorTelemetry,
   Language,
 } from '../lib/types';
+
+const INITIAL_TELEMETRY: InspectorTelemetry = {
+  lastEndpoint: 'GET /corridors/manali-sissu/evaluate',
+  lastLatencyMs: null,
+  storageBackend: 'LOCAL_DEV',
+  cacheAgeMinutes: null,
+  lastReportAction: null,
+  lastAdvisorAudit: [],
+  lastAdvisorMode: null,
+  lastAdvisorEngine: null,
+};
 
 export function useTurnBackController() {
   const corridors: readonly CorridorDefinition[] = CORRIDORS;
@@ -40,13 +52,7 @@ export function useTurnBackController() {
   const [isSubmittingReport, setIsSubmittingReport] = useState<boolean>(false);
   const [lastIdempotencyKey, setLastIdempotencyKey] = useState<string | null>(null);
   const [lastSubmitFeedback, setLastSubmitFeedback] = useState<string | null>(null);
-  const [telemetry, setTelemetry] = useState<InspectorTelemetry>({
-    lastEndpoint: 'GET /corridors/manali-sissu/evaluate',
-    lastLatencyMs: null,
-    storageBackend: 'LOCAL_DEV',
-    cacheAgeMinutes: null,
-    lastReportAction: null,
-  });
+  const [telemetry, setTelemetry] = useState<InspectorTelemetry>(INITIAL_TELEMETRY);
 
   const activeCorridor = useMemo(
     () => corridors.find((c) => c.id === selectedCorridorId) ?? corridors[0]!,
@@ -75,9 +81,7 @@ export function useTurnBackController() {
         cacheAgeMinutes: data.meta.cacheAgeMinutes,
       }));
       const departIdx = data.hourlyTimeline.findIndex((s) => s.timeIst.endsWith(departHour));
-      if (departIdx >= 0) {
-        setSelectedHourIdx(departIdx);
-      }
+      if (departIdx >= 0) setSelectedHourIdx(departIdx);
     } catch (err) {
       const cached = loadEvaluationFromCache(selectedCorridorId);
       if (cached) {
@@ -107,9 +111,7 @@ export function useTurnBackController() {
       .then((res) => {
         if (!cancelled) setCorridorSummaries(res.corridors);
       })
-      .catch(() => {
-        // Non-blocking: fall back to static corridor list if summary fetch fails.
-      });
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -146,13 +148,9 @@ export function useTurnBackController() {
 
   const handleSelectCorridor = (id: string) => {
     setSelectedCorridorId(id);
-    if (demoMode !== 'live' && id !== 'manali-sissu') {
-      setDemoMode('live');
-    }
+    if (demoMode !== 'live' && id !== 'manali-sissu') setDemoMode('live');
     const target = corridors.find((c) => c.id === id);
-    if (target) {
-      setSelectedCheckpointId(target.checkpoints[target.checkpoints.length - 1]!.id);
-    }
+    if (target) setSelectedCheckpointId(target.checkpoints[target.checkpoints.length - 1]!.id);
     setLastSubmitFeedback(null);
   };
 
@@ -184,29 +182,18 @@ export function useTurnBackController() {
         idempotencyKey: key,
       });
       setLastIdempotencyKey(key);
-      const outcome = res.data.duplicateIgnored ? '200 DUPLICATE_IGNORED' : '201 CREATED';
-      setLastSubmitFeedback(
-        res.data.duplicateIgnored
-          ? `HTTP 200 DUPLICATE_IGNORED (key ${key.slice(0, 16)}...) — original report preserved`
-          : `HTTP 201 CREATED (${res.data.report.reportId.slice(0, 14)})`,
-      );
+      const fb = buildReportFeedback({ ...res, key, corridorId: selectedCorridorId });
+      setLastSubmitFeedback(fb.feedback);
       setTelemetry((prev) => ({
         ...prev,
-        lastEndpoint: `POST /corridors/${selectedCorridorId}/reports`,
-        lastLatencyMs: res.latencyMs,
-        storageBackend: res.data.storageBackend,
-        lastReportAction: {
-          statusCode: res.statusCode,
-          outcome,
-          idempotencyKeyPreview: key.slice(0, 22),
-          reportId: res.data.report.reportId,
-          atIso: new Date().toISOString(),
-        },
+        lastEndpoint: fb.endpoint,
+        lastLatencyMs: fb.latencyMs,
+        storageBackend: fb.storageBackend,
+        lastReportAction: fb.lastReportAction,
       }));
       await loadEvaluation();
     } catch (err) {
       const status = err instanceof ApiHttpError ? err.statusCode : 500;
-      const outcome = status === 429 ? '429 RATE_LIMITED' : 'ERROR';
       setLastSubmitFeedback(
         err instanceof Error ? `HTTP ${status}: ${err.message}` : 'Report failed',
       );
@@ -214,7 +201,7 @@ export function useTurnBackController() {
         ...prev,
         lastReportAction: {
           statusCode: status,
-          outcome,
+          outcome: status === 429 ? '429 RATE_LIMITED' : 'ERROR',
           idempotencyKeyPreview: key.slice(0, 22),
           atIso: new Date().toISOString(),
         },
