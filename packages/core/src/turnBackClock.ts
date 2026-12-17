@@ -119,11 +119,20 @@ export function computeTurnBackClock(
     const rawTurnBack = unsafeMinutes - bufferMinutes;
     const floored15 = Math.floor(rawTurnBack / 15) * 15;
 
-    if (slot.timeIst === departHourIst || floored15 < departMinutes) {
+    if (slot.timeIst === departHourIst) {
       return {
         turnBackTimeIst: null,
-        turnBackSummaryEn: `DO NOT PROCEED: Pass checkpoints are already unsafe at ${departHourIst.slice(11, 16)} IST or close before safe return descent (${bufferMinutes} min buffer).`,
-        turnBackSummaryHi: `आगे न बढ़ें: ${departHourIst.slice(11, 16)} IST पर मार्ग असुरक्षित है या सुरक्षित वापसी (${bufferMinutes} मिनट) से पहले बंद हो रहा है।`,
+        turnBackSummaryEn: `DO NOT PROCEED: Upper-pass checkpoints are already unsafe at ${departHourIst.slice(11, 16)} IST.`,
+        turnBackSummaryHi: `आगे न बढ़ें: ${departHourIst.slice(11, 16)} IST पर ऊपरी दर्रा पहले से असुरक्षित है।`,
+      };
+    }
+
+    if (floored15 < departMinutes) {
+      const unsafeHhmm = slot.timeIst.slice(11, 16);
+      return {
+        turnBackTimeIst: null,
+        turnBackSummaryEn: `Insufficient descent buffer before ${unsafeHhmm} IST upper-pass freeze/lockdown (${bufferMinutes} min safe return required; turn-back cutoff already passed).`,
+        turnBackSummaryHi: `${unsafeHhmm} IST पर ऊपरी दर्रा जमने/बंद होने से पहले सुरक्षित वापसी के लिए पर्याप्त बफर समय नहीं है (${bufferMinutes} मिनट आवश्यक; वापसी समय निकल चुका है)।`,
       };
     }
 
@@ -159,7 +168,7 @@ export function computeTurnBackClock(
 export function findSafeAlternative(
   corridor: CorridorDefinition,
   timeline: readonly HourlyTimelineSlot[],
-  _vehicle: VehicleClass,
+  vehicle: VehicleClass,
   departHourIst: string,
 ): SafeAlternative | null {
   const departSlot = timeline.find((slot) => slot.timeIst === departHourIst) ?? timeline[0];
@@ -168,56 +177,100 @@ export function findSafeAlternative(
   }
 
   const futureSlots = timeline.filter((slot) => slot.timeIst >= departSlot.timeIst);
-  const sortedByElevationDesc = [...corridor.checkpoints].sort(
-    (a, b) => b.elevationM - a.elevationM,
+  if (futureSlots.length === 0) {
+    return null;
+  }
+
+  const maxCorridorElevation = corridor.checkpoints.reduce(
+    (maxEl, cp) => Math.max(maxEl, cp.elevationM),
+    0,
   );
 
-  const evaluateCandidate = (
-    cpId: string,
-  ): { safeAllWindow: boolean; safeUntilIst: string | null; atDepartVerdict: Verdict } | null => {
+  // Exclude upper-pass checkpoints that turn unsafe during the evaluated window.
+  const excludedUpperPasses = new Set<string>();
+  for (const cp of corridor.checkpoints) {
+    if (!cp.isHighPass && cp.elevationM < maxCorridorElevation) {
+      continue;
+    }
+    const becomesUnsafe = futureSlots.some((slot) => {
+      const cpEval = slot.checkpoints.find((item) => item.checkpointId === cp.id);
+      return cpEval ? isUnsafeForVehicle(cpEval.verdict, vehicle) : false;
+    });
+    if (becomesUnsafe) {
+      excludedUpperPasses.add(cp.id);
+    }
+  }
+
+  // Only checkpoints reachable from the start at departure without crossing an already-unsafe segment.
+  const reachableIds = new Set<string>();
+  for (const cp of corridor.checkpoints) {
+    const atDepart = departSlot.checkpoints.find((item) => item.checkpointId === cp.id);
+    if (!atDepart || (atDepart.verdict !== 'GO' && atDepart.verdict !== 'CAUTION')) {
+      break;
+    }
+    reachableIds.add(cp.id);
+  }
+
+  interface CandidateWindow {
+    consecutiveHours: number;
+    safeUntilIst: string;
+    atDepartVerdict: Verdict;
+  }
+
+  const evaluateCandidate = (cpId: string): CandidateWindow | null => {
+    if (excludedUpperPasses.has(cpId) || !reachableIds.has(cpId)) {
+      return null;
+    }
     const atDepart = departSlot.checkpoints.find((item) => item.checkpointId === cpId);
     if (!atDepart || (atDepart.verdict !== 'GO' && atDepart.verdict !== 'CAUTION')) {
       return null;
     }
 
-    let safeUntilIst: string | null = atDepart.timeIst;
-    let safeAllWindow = true;
+    let consecutiveHours = 0;
+    let safeUntilIst = atDepart.timeIst;
     for (const slot of futureSlots) {
       const cpEval = slot.checkpoints.find((item) => item.checkpointId === cpId);
       if (!cpEval || (cpEval.verdict !== 'GO' && cpEval.verdict !== 'CAUTION')) {
-        safeAllWindow = false;
         break;
       }
+      consecutiveHours += 1;
       safeUntilIst = slot.timeIst;
     }
 
-    return { safeAllWindow, safeUntilIst, atDepartVerdict: atDepart.verdict };
+    return { consecutiveHours, safeUntilIst, atDepartVerdict: atDepart.verdict };
   };
+
+  const sortedByElevationDesc = [...corridor.checkpoints].sort(
+    (a, b) => b.elevationM - a.elevationM,
+  );
+  const minRequiredHours = Math.min(2, futureSlots.length);
 
   for (const cp of sortedByElevationDesc) {
     const candidate = evaluateCandidate(cp.id);
-    if (candidate?.safeAllWindow) {
+    if (candidate && candidate.consecutiveHours >= minRequiredHours) {
       return {
         checkpointId: cp.id,
         checkpointName: cp.name,
         elevationM: cp.elevationM,
         verdict: candidate.atDepartVerdict,
         safeUntilIst: candidate.safeUntilIst,
-        reason: `Highest safe lower-elevation stop (${cp.elevationM} m) staying ${candidate.atDepartVerdict} through ${candidate.safeUntilIst?.slice(11, 16) ?? 'evening'} IST.`,
+        reason: `Highest lower-elevation stop (${cp.elevationM} m) staying ${candidate.atDepartVerdict} until ${candidate.safeUntilIst.slice(11, 16)} IST.`,
       };
     }
   }
 
-  for (const cp of sortedByElevationDesc) {
-    const candidate = evaluateCandidate(cp.id);
-    if (candidate) {
+  // Fallback to base town (or any lower-elevation stop safe at departure) if no checkpoint has >= 2h.
+  const baseTown = corridor.checkpoints[0];
+  if (baseTown) {
+    const baseCandidate = evaluateCandidate(baseTown.id);
+    if (baseCandidate) {
       return {
-        checkpointId: cp.id,
-        checkpointName: cp.name,
-        elevationM: cp.elevationM,
-        verdict: candidate.atDepartVerdict,
-        safeUntilIst: candidate.safeUntilIst,
-        reason: `Highest safe lower-elevation stop (${cp.elevationM} m) remaining ${candidate.atDepartVerdict} until ${candidate.safeUntilIst?.slice(11, 16) ?? 'evening'} IST.`,
+        checkpointId: baseTown.id,
+        checkpointName: baseTown.name,
+        elevationM: baseTown.elevationM,
+        verdict: baseCandidate.atDepartVerdict,
+        safeUntilIst: baseCandidate.safeUntilIst,
+        reason: `Base town shelter (${baseTown.elevationM} m) remains ${baseCandidate.atDepartVerdict} until ${baseCandidate.safeUntilIst.slice(11, 16)} IST while upper stops deteriorate.`,
       };
     }
   }

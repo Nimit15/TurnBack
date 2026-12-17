@@ -134,4 +134,72 @@ describe('vehicle monotonicity and turnBackClock', () => {
     expect(result.safeAlternative).toBeNull();
     expect(result.turnBackTimeIst).not.toBeNull();
   });
+
+  it('prefers highest lower-elevation snow-point staying safe >= 2h over dropping to valley floor', () => {
+    const corridor = requireCorridorById('manali-sissu');
+    // Sissu/Dhundi/Atal freeze at 13:00; Solang (2560m) stays CAUTION for 09:00..15:00 then turns 4X4_ONLY at 16:00.
+    // Manali (2050m) stays GO all day. Must pick Solang (2560m) with safeUntilIst = 15:00, not Manali!
+    const timeline = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00'].map(
+      (hhmm) => ({
+        timeIst: `2026-12-17T${hhmm}`,
+        corridorFreezingLevelM: hhmm >= '13:00' ? 2400 : 3300,
+        worstVerdict: (hhmm >= '13:00' ? 'DO_NOT_CROSS' : 'CAUTION') as 'DO_NOT_CROSS' | 'CAUTION',
+        peakRiskScore: hhmm >= '13:00' ? 85 : 35,
+        checkpoints: corridor.checkpoints.map((cp) => {
+          let verdict: 'GO' | 'CAUTION' | '4X4_ONLY' | 'DO_NOT_CROSS' = 'GO';
+          if (cp.isHighPass && hhmm >= '13:00') {
+            verdict = 'DO_NOT_CROSS';
+          } else if (cp.id === 'solang-valley') {
+            verdict = hhmm >= '16:00' ? '4X4_ONLY' : 'CAUTION';
+          }
+          return {
+            checkpointId: cp.id,
+            timeIst: `2026-12-17T${hhmm}`,
+            riskScore: verdict === 'DO_NOT_CROSS' ? 85 : verdict === '4X4_ONLY' ? 58 : 35,
+            surfaceHazard: 'WET_SLIPPERY' as const,
+            blackIceLikely: verdict === 'DO_NOT_CROSS',
+            aboveFreezingLevel: cp.elevationM >= 2800 && hhmm >= '13:00',
+            verdict,
+            reasons: ['test'],
+          };
+        }),
+      }),
+    );
+
+    const alt = findSafeAlternative(corridor, timeline, '2WD_HATCH', '2026-12-17T09:00');
+    expect(alt).not.toBeNull();
+    expect(alt!.checkpointId).toBe('solang-valley');
+    expect(alt!.elevationM).toBe(2560);
+    expect(alt!.safeUntilIst).toBe('2026-12-17T15:00');
+  });
+
+  it('explains insufficient descent buffer when turnBackTimeIst is null while departure is still CAUTION/4X4_ONLY', () => {
+    const corridor = requireCorridorById('manali-sissu');
+    // Depart 15:00 (pass is 4X4_ONLY, passable for AWD_4X4), pass turns DO_NOT_CROSS at 16:00.
+    // Sissu requires 105m buffer -> 16:00 - 105m = 14:15 < 15:00 -> null turnBackTimeIst.
+    const timeline = ['15:00', '16:00', '17:00'].map((hhmm) => ({
+      timeIst: `2026-12-06T${hhmm}`,
+      corridorFreezingLevelM: hhmm === '15:00' ? 2450 : 2250,
+      worstVerdict: (hhmm === '15:00' ? '4X4_ONLY' : 'DO_NOT_CROSS') as '4X4_ONLY' | 'DO_NOT_CROSS',
+      peakRiskScore: hhmm === '15:00' ? 70 : 86,
+      checkpoints: corridor.checkpoints.map((cp) => ({
+        checkpointId: cp.id,
+        timeIst: `2026-12-06T${hhmm}`,
+        riskScore: cp.id === 'sissu' ? (hhmm === '15:00' ? 70 : 86) : 25,
+        surfaceHazard: 'MELT_REFREEZE_BLACK_ICE' as const,
+        blackIceLikely: true,
+        aboveFreezingLevel: cp.elevationM >= 2500,
+        verdict: (cp.id === 'sissu' ? (hhmm === '15:00' ? '4X4_ONLY' : 'DO_NOT_CROSS') : 'GO') as
+          '4X4_ONLY' | 'DO_NOT_CROSS' | 'GO',
+        reasons: ['test'],
+      })),
+    }));
+
+    const result = computeTurnBackClock(corridor, timeline, 'AWD_4X4', '2026-12-06T15:00');
+    expect(result.turnBackTimeIst).toBeNull();
+    expect(result.turnBackSummaryEn.toLowerCase()).toContain('insufficient descent buffer');
+    expect(result.turnBackSummaryEn).toContain('16:00 IST');
+    expect(result.turnBackSummaryHi).toContain('16:00 IST');
+    expect(result.turnBackSummaryHi).toContain('पर्याप्त');
+  });
 });

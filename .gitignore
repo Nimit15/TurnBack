@@ -3,6 +3,8 @@ node_modules/
 
 # Build & Framework Outputs
 .next/
+out/
+next-env.d.ts
 .aws-sam/
 dist/
 coverage/

@@ -61,3 +61,20 @@
   - `2WD_HATCH` (`28 / 50 / 74`), `2WD_SUV` (`34 / 58 / 78`), `AWD_4X4` (`40 / 68 / 82`).
   - `snowChains: true` shifts the `4X4_ONLY` threshold by `+8` while never overriding `ROAD_BLOCKED` or `riskScore >= 82`.
 - **`findSafeAlternative` Preference:** Prefers the highest lower-elevation checkpoint remaining `GO`/`CAUTION` through the full remaining evaluation window (`departHourIst .. 22:00 IST`) before falling back to checkpoints only safe at departure.
+
+## 2026-12-17 — Step 2 Core Refinements, Local API & Alpine-Utility Frontend Decisions
+
+### 7. `findSafeAlternative` 2-Hour Snow-Point Window & Turn-Back Buffer Messaging
+
+- **Decision:** Refined `findSafeAlternative` in `packages/core/src/turnBackClock.ts` to exclude unsafe `isHighPass` upper passes and prefer the highest reachable lower-elevation checkpoint staying `GO` or `CAUTION` for at least 2 consecutive hours starting at `departHourIst` (falling back to the base town if all upper checkpoints deteriorate sooner).
+- **Rationale:** Ensures travelers receive realistic snow-point alternatives (e.g., Solang Valley `2,560m` or Mussoorie `2,005m` before afternoon refreeze) rather than dropping immediately to the valley floor. Also split `computeTurnBackClock` `null` messaging so late-afternoon `CAUTION`/`4X4_ONLY` departures explicitly state insufficient descent buffer before upper-pass freeze/lockdown.
+
+### 8. Framework-Agnostic API Handlers & Explicit `LOCAL_DEV` Storage Marker
+
+- **Decision:** Built `@turnback/api` (`apps/api`) around `StorageRepository` (`LocalStorageRepository` for local Node `http` dev on port `4000`) and pure `handleApiRequest(ApiRequest, ApiDependencies)` handlers, returning `storageBackend: "LOCAL_DEV"` in `/health`, `/evaluate`, and `/reports`.
+- **Rationale:** Step 3 will plug in `DynamoDBStorageRepository` (`storageBackend: "DYNAMODB"`) and thin AWS Lambda API Gateway v2 wrappers without rewriting business logic, idempotency, rate limiting, or ingestor fallback code.
+
+### 9. Next.js Static Export (`output: "export"`) & ESM `.js` Workspace Resolution
+
+- **Decision:** Configured `apps/web/next.config.ts` with `output: "export"`, `transpilePackages: ["@turnback/contracts", "@turnback/core"]`, and `webpack.resolve.extensionAlias` (`".js": [".ts", ".tsx", ".js"]`).
+- **Rationale:** Enables static hosting readiness for AWS Amplify / S3+CloudFront while directly consuming ESM-style `.js` TypeScript source imports from `@turnback/contracts` and `@turnback/core` without duplicating shared domain logic.

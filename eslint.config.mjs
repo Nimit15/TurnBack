@@ -6,9 +6,11 @@ export default tseslint.config(
     ignores: [
       '**/node_modules/**',
       '**/.next/**',
+      '**/out/**',
       '**/.aws-sam/**',
       '**/dist/**',
       '**/coverage/**',
+      '**/next-env.d.ts',
       '.agent/**',
       '.agents/**',
     ],

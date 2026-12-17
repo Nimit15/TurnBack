@@ -24,7 +24,7 @@ export const AdviseRequestSchema = z.object({
   snowChains: z.boolean(),
   departHourIst: IstHourStringSchema,
   question: z.string().trim().min(1).max(500),
-  mode: z.enum(['LIVE', 'DEC6_REPLAY']).default('LIVE'),
+  mode: z.enum(['LIVE', 'DEC6_REPLAY', 'BARRIER_DEMO']).default('LIVE'),
 });
 export type AdviseRequest = z.infer<typeof AdviseRequestSchema>;
 

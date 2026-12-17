@@ -3,8 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
+    "dev": "tsx src/localServer.ts",
+    "start": "tsx src/localServer.ts",
     "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit"
+    "build": "tsc --emitDeclarationOnly --outDir dist"
+  },
+  "dependencies": {
+    "@turnback/contracts": "*",
+    "@turnback/core": "*",
+    "zod": "^4.6.7"
   }
 }

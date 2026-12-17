@@ -71,6 +71,20 @@ describe('Dec 6 Atal Tunnel historical replay & package purity boundary', () => 
     expect(awdMorning.verdict).toBe('GO');
     expect(awdMorning.turnBackTimeIst).not.toBeNull();
     expect(awdMorning.turnBackTimeIst! > hatchMorning.turnBackTimeIst!).toBe(true);
+
+    // AWD_4X4 departing at 15:00 on Dec 6 Replay: departure is CAUTION/4X4_ONLY, turnBackTimeIst is null with buffer explanation
+    const awdAfternoon = evaluateCorridor({
+      corridor,
+      snapshot: DEC6_ATAL_REPLAY_SNAPSHOT,
+      vehicle: 'AWD_4X4',
+      snowChains: false,
+      departHourIst: '2026-12-06T15:00',
+      nowUtc: DEC6_ATAL_REPLAY_NOW_UTC,
+    });
+    expect(['CAUTION', '4X4_ONLY']).toContain(awdAfternoon.verdict);
+    expect(awdAfternoon.turnBackTimeIst).toBeNull();
+    expect(awdAfternoon.turnBackSummaryEn.toLowerCase()).toContain('insufficient descent buffer');
+    expect(awdAfternoon.safeAlternative).not.toBeNull();
   });
 
   it('enforces zero network, AWS SDK, Strands, or Node I/O imports inside packages/core/src', () => {
