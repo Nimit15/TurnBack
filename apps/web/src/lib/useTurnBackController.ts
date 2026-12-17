@@ -6,13 +6,21 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ApiHttpError,
   fetchCorridorEvaluation,
+  fetchCorridors,
   loadEvaluationFromCache,
   submitFieldReport,
 } from '../lib/apiClient';
-import type { DemoMode, EvaluateApiResponse, InspectorTelemetry, Language } from '../lib/types';
+import type {
+  CorridorSummaryItem,
+  DemoMode,
+  EvaluateApiResponse,
+  InspectorTelemetry,
+  Language,
+} from '../lib/types';
 
 export function useTurnBackController() {
   const corridors: readonly CorridorDefinition[] = CORRIDORS;
+  const [corridorSummaries, setCorridorSummaries] = useState<readonly CorridorSummaryItem[]>([]);
   const [selectedCorridorId, setSelectedCorridorId] = useState<string>(corridors[0]!.id);
   const [demoMode, setDemoMode] = useState<DemoMode>('live');
   const [lang, setLang] = useState<Language>('en');
@@ -92,6 +100,20 @@ export function useTurnBackController() {
   useEffect(() => {
     void loadEvaluation();
   }, [loadEvaluation]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchCorridors()
+      .then((res) => {
+        if (!cancelled) setCorridorSummaries(res.corridors);
+      })
+      .catch(() => {
+        // Non-blocking: fall back to static corridor list if summary fetch fails.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!isPlaying || !evaluation) return;
@@ -204,6 +226,7 @@ export function useTurnBackController() {
 
   return {
     corridors,
+    corridorSummaries,
     activeCorridor,
     selectedCorridorId,
     demoMode,

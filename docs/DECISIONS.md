@@ -78,3 +78,15 @@
 
 - **Decision:** Configured `apps/web/next.config.ts` with `output: "export"`, `transpilePackages: ["@turnback/contracts", "@turnback/core"]`, and `webpack.resolve.extensionAlias` (`".js": [".ts", ".tsx", ".js"]`).
 - **Rationale:** Enables static hosting readiness for AWS Amplify / S3+CloudFront while directly consuming ESM-style `.js` TypeScript source imports from `@turnback/contracts` and `@turnback/core` without duplicating shared domain logic.
+
+## 2026-12-17 — Step 2.5 Minimal Alpine Editorial UI & 3D Himalayan Terrain Decisions
+
+### 10. UI Design Skill & Pure Three.js + Framer Motion Stack
+
+- **Verified UI Skill Added:** Evaluated `npx skills find frontend-design` and installed `anthropics/skills@frontend-design` (`Safe` across Gen/Socket/Snyk checks) into `.agents/skills/frontend-design/`. It reinforces domain-grounded focal hierarchy (spending visual boldness on the 3D terrain & `0°C` freezing plane while keeping surrounding chrome quiet) without conflicting with GRAVITAS or TurnBack's deterministic rules. Upgraded `.agent/skills/turnback-alpine-ui/SKILL.md` to codify the Minimal Obsidian Alpine (`#090B0E` / `#0D1117` / `border-white/[0.08]`) + 3D Spatial design system.
+- **Pure `three` + `framer-motion` over `@react-three/fiber`:** Installed `three@0.187.0`, `@types/three@0.187.0`, and `framer-motion@15.0.3` in `@turnback/web` (`apps/web`). Avoided `@react-three/fiber`, `@react-three/drei`, Mapbox, and Leaflet to prevent React 19 peer/reconciler conflicts, keep Next.js `output: "export"` static builds clean, and ensure zero external map tile dependencies.
+
+### 11. Procedural 3D Corridor Stage, Automatic 2D Fallback & Above-the-Fold Spatial Layout
+
+- **Procedural Terrain & Live `0°C` Plane (`apps/web/src/components/terrain/`):** Sculpted a `64×48` procedural valley & ridge mesh (`buildCorridorTerrain.ts`), color-coded `CatmullRomCurve3` + `TubeGeometry` highway ribbon, staggered 3D checkpoint beacons with HTML-projected labels, snow particle system (`THREE.Points`), and smooth `lerp`-interpolated `0°C Freezing Level` plane (`terrainAtmosphere.ts`, `MountainPass3D.tsx`), capped at `devicePixelRatio <= 2` with full WebGL resource disposal and upfront WebGL detection falling back automatically to `ElevationSvgChart` (`StageView.tsx`).
+- **Browser Subagent Verification (`1440×900` & `390×844`):** Verified live at both viewports (`docs/screenshots/step2-5-desktop.png`, `docs/screenshots/step2-5-mobile.png`), catching and fixing a Chromium `ResizeObserver` loop warning (`requestAnimationFrame` throttle), rightmost 3D label clipping (dynamic label-width clamping), mobile header corridor-button overlap (`min-w-0 flex-1` truncation), and close-checkpoint label overlap (3/4 panoramic camera azimuth + staggered beacon stem heights).

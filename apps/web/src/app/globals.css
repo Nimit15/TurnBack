@@ -4,23 +4,78 @@
   color-scheme: dark;
 }
 
+@theme {
+  --font-sans:
+    var(--font-sans), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
 html,
 body {
-  background-color: #0b1117;
+  background-color: #090b0e;
   color: #e6edf3;
-  font-family:
-    'Inter',
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    sans-serif;
   overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.22) transparent;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.turnback-scrubber {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 20px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.turnback-scrubber:focus {
+  outline: none;
+}
+
+.turnback-scrubber::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.turnback-scrubber::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 14px;
+  width: 14px;
+  margin-top: -6px;
+  border-radius: 9999px;
+  background: #38bdf8;
+  border: 2px solid #090b0e;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.6);
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.turnback-scrubber:hover::-webkit-slider-thumb {
+  transform: scale(1.12);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
+}
+
+.turnback-scrubber::-moz-range-track {
+  height: 2px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.turnback-scrubber::-moz-range-thumb {
+  height: 14px;
+  width: 14px;
+  border-radius: 9999px;
+  background: #38bdf8;
+  border: 2px solid #090b0e;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.6);
 }
 
 @keyframes alpinePulse {

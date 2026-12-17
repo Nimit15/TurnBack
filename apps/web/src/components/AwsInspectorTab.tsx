@@ -13,7 +13,7 @@ export function AwsInspectorTab({ telemetry }: AwsInspectorTabProps) {
   return (
     <div className="space-y-2.5 text-xs">
       <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-lg border border-slate-800 bg-[#0B1117] p-2.5">
+        <div className="rounded-lg border border-white/[0.08] bg-[#090B0E] p-2.5">
           <div className="flex items-center gap-1 text-[11px] text-slate-400">
             <Database className="h-3.5 w-3.5 text-sky-400" />
             Storage Backend
@@ -23,29 +23,29 @@ export function AwsInspectorTab({ telemetry }: AwsInspectorTabProps) {
           </div>
         </div>
 
-        <div className="rounded-lg border border-slate-800 bg-[#0B1117] p-2.5">
+        <div className="rounded-lg border border-white/[0.08] bg-[#090B0E] p-2.5">
           <div className="flex items-center gap-1 text-[11px] text-slate-400">
             <Activity className="h-3.5 w-3.5 text-emerald-400" />
             Last API Latency
           </div>
-          <div className="tabular-nums mt-1 text-xs font-bold text-emerald-300">
+          <div className="font-mono tabular-nums mt-1 text-xs font-bold text-emerald-300">
             {telemetry.lastLatencyMs !== null ? `${telemetry.lastLatencyMs} ms` : '—'}
           </div>
         </div>
       </div>
 
-      <div className="rounded-lg border border-slate-800 bg-[#0B1117] p-2.5">
+      <div className="rounded-lg border border-white/[0.08] bg-[#090B0E] p-2.5">
         <div className="text-[11px] text-slate-400">Last Endpoint & Cache Age</div>
         <div className="mt-1 truncate font-mono text-[11px] text-slate-200">
           {telemetry.lastEndpoint}
         </div>
-        <div className="tabular-nums mt-0.5 text-[11px] text-slate-400">
+        <div className="font-mono tabular-nums mt-0.5 text-[11px] text-slate-400">
           Snapshot Cache Age:{' '}
           {telemetry.cacheAgeMinutes !== null ? `${telemetry.cacheAgeMinutes}m` : '—'}
         </div>
       </div>
 
-      <div className="rounded-lg border border-slate-800 bg-[#0B1117] p-2.5">
+      <div className="rounded-lg border border-white/[0.08] bg-[#090B0E] p-2.5">
         <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-300">
           <Lock className="h-3.5 w-3.5 text-amber-400" />
           Idempotency Guard (POST /reports)
@@ -84,7 +84,7 @@ export function AwsInspectorTab({ telemetry }: AwsInspectorTabProps) {
         )}
       </div>
 
-      <div className="rounded-lg border border-slate-800 bg-[#0B1117] p-2.5">
+      <div className="rounded-lg border border-white/[0.08] bg-[#090B0E] p-2.5">
         <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-300">
           <ShieldCheck className="h-3.5 w-3.5 text-sky-400" />
           Cedar Safety Gate (Step 4 Ready)

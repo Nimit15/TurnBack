@@ -7,14 +7,18 @@ export const UI_COPY: Record<
     subtitle: string;
     demoBarLabel: string;
     modes: Record<DemoMode, string>;
+    modesShort: Record<DemoMode, string>;
     replayBannerTitle: string;
     replayBannerDetail: string;
     vehicleLabel: string;
     vehicles: Record<VehicleClass, string>;
+    vehiclesShort: Record<VehicleClass, string>;
     chainsLabel: string;
+    chainsShort: string;
     chainsOn: string;
     chainsOff: string;
     departLabel: string;
+    departShort: string;
     turnBackHeading: string;
     peakRiskLabel: string;
     updatedAgo: (mins: number) => string;
@@ -22,7 +26,9 @@ export const UI_COPY: Record<
     safeAlternativePrefix: string;
     safeUntil: string;
     downloadCard: string;
+    offlineCardShort: string;
     offlineReady: string;
+    resetView: string;
     browserOffline: string;
     elevationTitle: string;
     freezingLevelLabel: string;
@@ -63,6 +69,11 @@ export const UI_COPY: Record<
       dec6_replay: 'Dec 6 Atal Tunnel Replay',
       barrier_demo: 'Barrier + Idempotency Demo',
     },
+    modesShort: {
+      live: 'Live',
+      dec6_replay: 'Dec 6 Replay',
+      barrier_demo: 'Barrier Demo',
+    },
     replayBannerTitle: 'HISTORICAL REPLAY',
     replayBannerDetail:
       'Dec 6, 2026 Atal Tunnel afternoon black-ice freeze simulation (not live weather).',
@@ -72,10 +83,17 @@ export const UI_COPY: Record<
       '2WD_SUV': '2WD SUV',
       AWD_4X4: '4×4 / AWD',
     },
+    vehiclesShort: {
+      '2WD_HATCH': '2WD Hatch',
+      '2WD_SUV': '2WD SUV',
+      AWD_4X4: '4×4',
+    },
     chainsLabel: 'Snow Chains',
+    chainsShort: 'Chains',
     chainsOn: 'ON',
     chainsOff: 'OFF',
     departLabel: 'Departure (IST)',
+    departShort: 'Depart',
     turnBackHeading: 'Safe Turn-Back Time (IST)',
     peakRiskLabel: 'Peak Risk',
     updatedAgo: (mins: number) => `Updated ${mins}m ago`,
@@ -83,7 +101,9 @@ export const UI_COPY: Record<
     safeAlternativePrefix: 'Safe alternative',
     safeUntil: 'until',
     downloadCard: 'Download Offline Dead-Zone Card',
+    offlineCardShort: 'Offline Card',
     offlineReady: 'Offline Cache Ready',
+    resetView: 'Reset View',
     browserOffline: 'Offline Mode — Using Cached Evaluation',
     elevationTitle: 'Corridor Elevation Profile & 0°C Freezing-Level Scrubber',
     freezingLevelLabel: '0°C Freezing Level',
@@ -124,6 +144,11 @@ export const UI_COPY: Record<
       dec6_replay: '6 दिसंबर अटल टनल रीप्ले',
       barrier_demo: 'बैरिकेड + इडेम्पोटेंसी डेमो',
     },
+    modesShort: {
+      live: 'लाइव',
+      dec6_replay: '6 दिसं रीप्ले',
+      barrier_demo: 'बैरिकेड डेमो',
+    },
     replayBannerTitle: 'ऐतिहासिक रीप्ले (HISTORICAL REPLAY)',
     replayBannerDetail: '6 दिसंबर 2026 अटल टनल ब्लैक-आइस घटना का सिमुलेशन (लाइव मौसम नहीं)।',
     vehicleLabel: 'वाहन श्रेणी',
@@ -132,10 +157,17 @@ export const UI_COPY: Record<
       '2WD_SUV': '2WD एसयूवी',
       AWD_4X4: '4×4 / AWD',
     },
+    vehiclesShort: {
+      '2WD_HATCH': '2WD हैच',
+      '2WD_SUV': '2WD SUV',
+      AWD_4X4: '4×4',
+    },
     chainsLabel: 'स्नो चेन',
+    chainsShort: 'चेन',
     chainsOn: 'चालू',
     chainsOff: 'बंद',
     departLabel: 'प्रस्थान समय (IST)',
+    departShort: 'प्रस्थान',
     turnBackHeading: 'सुरक्षित वापसी समय (IST)',
     peakRiskLabel: 'शीर्ष जोखिम',
     updatedAgo: (mins: number) => `${mins} मिनट पहले अपडेट`,
@@ -143,7 +175,9 @@ export const UI_COPY: Record<
     safeAlternativePrefix: 'सुरक्षित विकल्प',
     safeUntil: 'तक सुरक्षित',
     downloadCard: 'ऑफ़लाइन डेड-ज़ोन कार्ड डाउनलोड करें',
+    offlineCardShort: 'ऑफ़लाइन कार्ड',
     offlineReady: 'ऑफ़लाइन कैश तैयार',
+    resetView: 'व्यू रीसेट',
     browserOffline: 'ऑफ़लाइन मोड — कैश डेटा सक्रिय',
     elevationTitle: 'ऊंचाई प्रोफ़ाइल और 0°C फ़्रीज़िंग-लेवल स्क्रबर',
     freezingLevelLabel: '0°C फ़्रीज़िंग स्तर',

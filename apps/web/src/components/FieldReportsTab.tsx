@@ -78,19 +78,19 @@ export function FieldReportsTab({
   const sortedReports = [...reports].sort((a, b) => a.ageMinutes - b.ageMinutes);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       <form
         onSubmit={handleSubmit}
-        className="space-y-2.5 rounded-lg border border-slate-800 bg-[#0B1117] p-3"
+        className="space-y-2.5 rounded-lg border border-white/[0.08] bg-[#090B0E] p-3"
       >
-        <div className="text-xs font-bold text-slate-200">{copy.reportFormTitle}</div>
+        <div className="text-xs font-semibold text-slate-200">{copy.reportFormTitle}</div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <label className="block text-[11px] text-slate-400">
             <span>{copy.checkpointLabel}</span>
             <select
               value={effectiveCheckpointId}
               onChange={(e) => setCheckpointId(e.target.value)}
-              className="mt-1 w-full rounded-md border border-slate-700 bg-[#131B24] px-2 py-1.5 text-xs text-slate-100"
+              className="mt-1 w-full rounded-md border border-white/[0.1] bg-[#0D1117] px-2 py-1.5 text-xs text-slate-100 focus:border-sky-400/60 focus:outline-none"
             >
               {corridor.checkpoints.map((cp) => (
                 <option key={cp.id} value={cp.id}>
@@ -105,7 +105,7 @@ export function FieldReportsTab({
             <select
               value={reportType}
               onChange={(e) => setReportType(e.target.value as ReportType)}
-              className="mt-1 w-full rounded-md border border-slate-700 bg-[#131B24] px-2 py-1.5 text-xs text-slate-100"
+              className="mt-1 w-full rounded-md border border-white/[0.1] bg-[#0D1117] px-2 py-1.5 text-xs text-slate-100 focus:border-sky-400/60 focus:outline-none"
             >
               {REPORT_TYPES.map((type) => (
                 <option key={type} value={type}>
@@ -122,14 +122,14 @@ export function FieldReportsTab({
           maxLength={240}
           onChange={(e) => setNote(e.target.value)}
           placeholder={copy.notePlaceholder}
-          className="w-full rounded-md border border-slate-700 bg-[#131B24] px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500"
+          className="w-full rounded-md border border-white/[0.1] bg-[#0D1117] px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-400/60 focus:outline-none"
         />
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="submit"
             disabled={isSubmitting}
-            className="inline-flex items-center gap-1.5 rounded-md bg-sky-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-sky-400 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-md bg-sky-400 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-sky-300 disabled:opacity-50"
           >
             <Send className="h-3.5 w-3.5" />
             {copy.submitReport}
@@ -140,7 +140,7 @@ export function FieldReportsTab({
               type="button"
               disabled={isSubmitting}
               onClick={handleDuplicateRetry}
-              className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/50 bg-amber-500/15 px-2.5 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/15 px-2.5 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25 disabled:opacity-50"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               {copy.retryDuplicate}
@@ -149,7 +149,7 @@ export function FieldReportsTab({
         </div>
 
         {lastSubmitFeedback ? (
-          <div className="flex items-center gap-1.5 rounded border border-slate-700 bg-[#131B24] px-2.5 py-1.5 text-[11px] text-slate-200">
+          <div className="flex items-center gap-1.5 rounded border border-white/[0.08] bg-[#0D1117] px-2.5 py-1.5 font-mono text-[11px] text-slate-200">
             <CheckCircle className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
             <span>{lastSubmitFeedback}</span>
           </div>
@@ -158,7 +158,7 @@ export function FieldReportsTab({
 
       <div className="space-y-2">
         {sortedReports.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-slate-800 p-4 text-center text-xs text-slate-500">
+          <p className="rounded-lg border border-dashed border-white/[0.08] p-4 text-center text-xs text-slate-500">
             {copy.noReports}
           </p>
         ) : (
@@ -168,14 +168,14 @@ export function FieldReportsTab({
             return (
               <div
                 key={rep.reportId}
-                className="rounded-lg border border-slate-800 bg-[#0B1117] p-2.5 text-xs"
+                className="rounded-lg border border-white/[0.08] bg-[#090B0E] p-2.5 text-xs"
               >
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <span className="font-semibold text-slate-100">
                     {cpName} · {REPORT_TYPE_LABELS[lang][rep.reportType]}
                   </span>
                   <span
-                    className={`tabular-nums rounded-full border px-2 py-0.5 text-[10px] font-bold ${FRESHNESS_BADGE[rep.freshness]}`}
+                    className={`font-mono tabular-nums rounded-full border px-2 py-0.5 text-[10px] font-bold ${FRESHNESS_BADGE[rep.freshness]}`}
                   >
                     {rep.freshness} ({rep.ageMinutes}m)
                   </span>
