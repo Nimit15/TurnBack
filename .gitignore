@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Build & Framework Outputs
+.next/
+.aws-sam/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# OS & Logs
+.DS_Store
+Thumbs.db
+*.log

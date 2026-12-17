@@ -1,0 +1,12 @@
+.next/
+.aws-sam/
+dist/
+coverage/
+node_modules/
+.agent/
+.agents/
+skills-lock.json
+.env
+.env.local
+.DS_Store
+*.tsbuildinfo
