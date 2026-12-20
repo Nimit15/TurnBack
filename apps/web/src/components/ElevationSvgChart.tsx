@@ -16,8 +16,8 @@ interface ElevationSvgChartProps {
 }
 
 const SVG_W = 840;
-const SVG_H = 320;
-const PAD = { top: 44, right: 56, bottom: 56, left: 66 };
+const SVG_H = 310;
+const PAD = { top: 44, right: 56, bottom: 52, left: 68 };
 const PLOT_W = SVG_W - PAD.left - PAD.right;
 const PLOT_H = SVG_H - PAD.top - PAD.bottom;
 
@@ -62,9 +62,9 @@ export function ElevationSvgChart({
         aria-label="Corridor elevation and freezing level cross-section"
       >
         <defs>
-          <linearGradient id="turnbackRidgeFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="#0B1117" stopOpacity="0.05" />
+          <linearGradient id="alpinePaperRidgeFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#9B9586" stopOpacity="0.32" />
+            <stop offset="100%" stopColor="#DDD8CD" stopOpacity="0.16" />
           </linearGradient>
         </defs>
 
@@ -77,14 +77,14 @@ export function ElevationSvgChart({
                 y1={gy}
                 x2={PAD.left + PLOT_W}
                 y2={gy}
-                stroke="#1E293B"
+                stroke="rgba(17,20,24,0.12)"
                 strokeWidth="1"
               />
               <text
-                x={PAD.left - 8}
+                x={PAD.left - 10}
                 y={gy + 4}
                 textAnchor="end"
-                className="fill-slate-500 text-[10px] tabular-nums"
+                className="fill-[#5A6068] font-mono text-[10px] tabular-nums"
               >
                 {elev.toLocaleString()}m
               </text>
@@ -92,12 +92,12 @@ export function ElevationSvgChart({
           );
         })}
 
-        <polygon points={areaPoints} fill="url(#turnbackRidgeFill)" />
+        <polygon points={areaPoints} fill="url(#alpinePaperRidgeFill)" />
         <polyline
           points={ridgePoints.join(' ')}
           fill="none"
-          stroke="#64748B"
-          strokeWidth="2.5"
+          stroke="#111418"
+          strokeWidth="2"
           strokeLinejoin="round"
         />
 
@@ -107,25 +107,25 @@ export function ElevationSvgChart({
             y1={freezingY}
             x2={PAD.left + PLOT_W}
             y2={freezingY}
-            stroke="#38BDF8"
-            strokeWidth="2"
+            stroke="#0369A1"
+            strokeWidth="1.5"
             strokeDasharray="6 4"
           />
           <rect
-            x={PAD.left + 10}
+            x={PAD.left + 8}
             y={Math.max(4, freezingY - 22)}
-            width="180"
+            width="192"
             height="18"
-            rx="5"
-            fill="#0B1117"
-            stroke="#38BDF8"
-            strokeOpacity="0.7"
+            rx="3"
+            fill="#FAF9F5"
+            stroke="#0369A1"
+            strokeWidth="1"
           />
           <text
-            x={PAD.left + 100}
+            x={PAD.left + 104}
             y={Math.max(16, freezingY - 10)}
             textAnchor="middle"
-            className="fill-sky-300 text-[10px] font-semibold tabular-nums"
+            className="fill-[#0369A1] font-mono text-[10px] font-semibold tabular-nums"
           >
             0°C Freezing Level: {freezingM.toLocaleString()}m
           </text>
@@ -138,9 +138,8 @@ export function ElevationSvgChart({
           const style = VERDICT_STYLES[cpEval?.verdict ?? 'GO'];
           const isSelected = cp.id === selectedCheckpointId;
           const pulse = cpEval?.blackIceLikely === true || cpEval?.verdict === 'DO_NOT_CROSS';
-          const labelAbove =
-            checkpoints.length === 5 ? idx === 0 || idx === 1 || idx === 3 : idx % 2 === 0;
-          const labelY = labelAbove ? Math.max(18, cy - 28) : Math.min(SVG_H - 22, cy + 24);
+          const labelAbove = idx % 2 === 0;
+          const labelY = labelAbove ? Math.max(20, cy - 28) : Math.min(SVG_H - 22, cy + 24);
           const anchor = idx === 0 ? 'start' : idx === checkpoints.length - 1 ? 'end' : 'middle';
 
           return (
@@ -155,7 +154,7 @@ export function ElevationSvgChart({
                   onSelectCheckpoint(cp.id);
                 }
               }}
-              className="cursor-pointer outline-none"
+              className="cursor-pointer focus-visible:outline-2 focus-visible:outline-[#0369A1]"
             >
               {pulse ? (
                 <circle
@@ -163,25 +162,26 @@ export function ElevationSvgChart({
                   cy={cy}
                   r="11"
                   fill={style.accentHex}
+                  opacity="0.3"
                   className="alpine-node-pulse"
                 />
               ) : null}
               {isSelected ? (
-                <circle cx={cx} cy={cy} r="11" fill="none" stroke="#E2E8F0" strokeWidth="2" />
+                <circle cx={cx} cy={cy} r="11" fill="none" stroke="#0369A1" strokeWidth="2" />
               ) : null}
               <circle
                 cx={cx}
                 cy={cy}
-                r="7"
+                r="6.5"
                 fill={style.accentHex}
-                stroke="#0B1117"
+                stroke="#FAF9F5"
                 strokeWidth="2"
               />
               <text
                 x={cx}
                 y={labelY}
                 textAnchor={anchor}
-                className="fill-slate-100 text-[11px] font-semibold"
+                className="fill-[#111418] text-[11px] font-semibold"
               >
                 {lang === 'hi' ? cp.nameHi : cp.name}
               </text>
@@ -189,7 +189,7 @@ export function ElevationSvgChart({
                 x={cx}
                 y={labelY + 12}
                 textAnchor={anchor}
-                className="fill-slate-400 text-[10px] tabular-nums"
+                className="fill-[#5A6068] font-mono text-[10px] tabular-nums"
               >
                 {cp.elevationM.toLocaleString()}m{!cp.hasMobileNetwork ? ` · ${copy.noSignal}` : ''}
               </text>

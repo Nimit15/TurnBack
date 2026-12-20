@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import type { CameraPreset } from '../../lib/types';
 import type { CheckpointWorldPos } from './buildCorridorTerrain';
 
-export const DEFAULT_THETA = 0.56;
-export const DEFAULT_PHI = 1.07;
+export const DEFAULT_THETA = 0.24;
+export const DEFAULT_PHI = 1.04;
 export const DEFAULT_RADIUS = 19.8;
 export const DEFAULT_TARGET_Y = 2.55;
 

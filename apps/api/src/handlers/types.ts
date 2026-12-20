@@ -21,6 +21,7 @@ export interface ApiDependencies {
   ingestor: WeatherIngestor;
   region?: string;
   now?: () => Date;
+  fetchFn?: typeof fetch;
 }
 
 export function jsonResponse(statusCode: number, body: unknown): ApiResponse {

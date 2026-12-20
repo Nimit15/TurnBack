@@ -57,6 +57,8 @@ export function MountainPass3D({
   const onWebGLFailedRef = useRef(onWebGLFailed);
   onWebGLFailedRef.current = onWebGLFailed;
 
+  const corridorKey = `${corridor.id}:${corridor.checkpoints.length}`;
+
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -77,7 +79,7 @@ export function MountainPass3D({
     const initH = Math.max(240, container.clientHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(initW, initH);
-    renderer.setClearColor(0x090b0e, 1);
+    renderer.setClearColor(0xf4f2ec, 1);
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -126,7 +128,7 @@ export function MountainPass3D({
       if (renderer.domElement.parentNode === container) container.removeChild(renderer.domElement);
       sceneRefs.current = null;
     };
-  }, [corridor.id]);
+  }, [corridorKey]);
 
   useEffect(() => {
     const state = sceneRefs.current;
@@ -140,9 +142,9 @@ export function MountainPass3D({
     }
     const visRatio = Math.max(0, Math.min(1, 1 - (minVisibilityM - 1000) / 8000));
     const snowRatio = Math.max(0, Math.min(1, maxSnowfallCm / 2.5));
-    state.stormIntensity = Math.max(visRatio * 0.7, snowRatio);
-    state.targetFogDensity = 0.024 + state.stormIntensity * 0.036;
-    state.targetSnowOpacity = maxSnowfallCm > 0 ? Math.min(0.9, 0.28 + maxSnowfallCm * 0.35) : 0;
+    state.stormIntensity = Math.max(visRatio * 0.55, snowRatio);
+    state.targetFogDensity = 0.016 + state.stormIntensity * 0.018;
+    state.targetSnowOpacity = maxSnowfallCm > 0 ? Math.min(0.88, 0.28 + maxSnowfallCm * 0.3) : 0;
 
     const tb = resolveTurnBackTarget(
       state.checkpointPositions,
@@ -159,7 +161,7 @@ export function MountainPass3D({
       );
       const isSelected = b.checkpointId === selectedCheckpointId;
       (b.ring.material as THREE.MeshBasicMaterial).opacity = isSelected ? 0.9 : 0;
-      (b.stem.material as THREE.MeshBasicMaterial).color.setHex(isSelected ? 0x38bdf8 : 0x94a3b8);
+      (b.stem.material as THREE.MeshBasicMaterial).color.setHex(isSelected ? 0x0369a1 : 0x334155);
     }
   }, [
     corridor,
@@ -191,8 +193,12 @@ export function MountainPass3D({
   };
 
   return (
-    <div className="relative h-full w-full select-none overflow-hidden bg-[#090B0E]">
-      <div ref={containerRef} className="h-full w-full cursor-grab active:cursor-grabbing" />
+    <div className="relative h-full w-full select-none overflow-hidden bg-[#F4F2EC]">
+      <div
+        ref={containerRef}
+        className="h-full w-full cursor-grab active:cursor-grabbing"
+        aria-label={`Interactive 3D topographic relief for ${corridor.name}`}
+      />
       <CheckpointOverlayLabels
         corridor={corridor}
         activeSlot={activeSlot}
@@ -201,6 +207,9 @@ export function MountainPass3D({
         labelElsRef={labelElsRef}
         onSelect={handleLabelClick}
       />
+      <span className="pointer-events-none absolute right-3 bottom-2 hidden rounded border border-[#111418]/12 bg-[#FAF9F5]/90 px-2 py-0.5 font-mono text-[10px] text-[#474D54] sm:inline">
+        {lang === 'hi' ? 'घुमाने के लिए ड्रैग करें' : 'Drag to orbit · Scroll to zoom'}
+      </span>
     </div>
   );
 }

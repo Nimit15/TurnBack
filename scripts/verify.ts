@@ -134,12 +134,105 @@ async function runHttpStage(baseUrl: string): Promise<StageResult> {
     );
     console.log('  ✓ POST /api/corridors/manali-sissu/advise -> Cedar FORBID + PERMIT');
 
+    const placesSearch = await fetchJson<{
+      results: Array<{
+        id: string;
+        name: string;
+        country: string;
+        countryCode: string;
+        latitude: number;
+        longitude: number;
+        elevationM: number;
+      }>;
+    }>(`${base}/api/places/search?q=Gulmarg`);
+    assert(
+      placesSearch.status === 200 && placesSearch.data.results.length > 0,
+      `GET /api/places/search?q=Gulmarg failed (${placesSearch.status})`,
+    );
+    console.log(
+      `  ✓ GET /api/places/search?q=Gulmarg -> ${placesSearch.data.results.length} matches`,
+    );
+
+    const gulmarg =
+      placesSearch.data.results.find((p) => p.countryCode === 'IN') ??
+      placesSearch.data.results[0]!;
+    const srinagar = {
+      id: '1255634',
+      name: 'Srinagar',
+      admin1: 'Jammu and Kashmir',
+      country: 'India',
+      countryCode: 'IN',
+      latitude: 34.0837,
+      longitude: 74.7973,
+      elevationM: 1585,
+    };
+
+    const customPlan = await fetchJson<{
+      corridor: {
+        id: string;
+        checkpoints: Array<{ id: string; name: string; elevationM: number }>;
+      };
+      evaluation: {
+        corridorId: string;
+        verdict: string;
+        turnBackTimeIst: string | null;
+      };
+      routingSource: string;
+      totalDistanceKm: number;
+    }>(`${base}/api/routes/plan`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        origin: srinagar,
+        destination: gulmarg,
+        vehicle: '2WD_HATCH',
+        snowChains: false,
+        departHourIst: 9,
+      }),
+    });
+    const peakElev = Math.max(
+      ...(customPlan.data.corridor?.checkpoints.map((c) => c.elevationM) ?? [0]),
+    );
+    assert(
+      customPlan.status === 200 &&
+        customPlan.data.corridor.checkpoints.length >= 4 &&
+        customPlan.data.corridor.checkpoints.length <= 6 &&
+        peakElev >= 2400 &&
+        customPlan.data.evaluation.corridorId === customPlan.data.corridor.id,
+      `POST /api/routes/plan Srinagar->Gulmarg failed (status=${customPlan.status}, peak=${peakElev})`,
+    );
+    console.log(
+      `  ✓ POST /api/routes/plan (Srinagar→Gulmarg) -> ${customPlan.data.routingSource}, peak ${peakElev}m, ${customPlan.data.corridor.checkpoints.length} checkpoints`,
+    );
+
+    const customAdvise = await fetchJson<{
+      corridorId: string;
+      cedarAudit: Array<{ action: string; decision: string; policyId?: string }>;
+    }>(`${base}/api/routes/advise`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        question: 'Can I drive my 2WD hatchback to Gulmarg at 4 PM?',
+        corridor: customPlan.data.corridor,
+        evaluation: customPlan.data.evaluation,
+      }),
+    });
+    assert(
+      customAdvise.status === 200 &&
+        customAdvise.data.corridorId === customPlan.data.corridor.id &&
+        customAdvise.data.cedarAudit.length > 0,
+      `POST /api/routes/advise failed (${customAdvise.status})`,
+    );
+    console.log(
+      `  ✓ POST /api/routes/advise -> ${customAdvise.data.cedarAudit.length} Cedar audit entries`,
+    );
+
     return {
       stage: 'Stage 8',
-      label: 'Live HTTP + 3-Way Idempotency + Cedar',
+      label: 'Live HTTP + Custom Route + Cedar',
       status: 'PASS',
       durationMs: Math.round(performance.now() - started),
-      detail: '5/5 endpoints + 1×201/2×200 + Cedar DENY/ALLOW',
+      detail: `8/8 checks (${customPlan.data.routingSource}, peak ${peakElev}m)`,
     };
   } catch (err) {
     return {

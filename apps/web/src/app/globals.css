@@ -1,10 +1,19 @@
 @import 'tailwindcss';
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
+  --paper-canvas: #f4f2ec;
+  --paper-recessed: #ece9e0;
+  --paper-surface: #faf9f5;
+  --ink-primary: #111418;
+  --ink-secondary: #474d54;
+  --ink-muted: #5a6068;
+  --hairline: rgba(17, 20, 24, 0.12);
+  --freeze-blue: #0369a1;
 }
 
 @theme {
+  --font-display: var(--font-display), Georgia, 'Times New Roman', serif;
   --font-sans:
     var(--font-sans), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
     sans-serif;
@@ -13,11 +22,11 @@
 
 html,
 body {
-  background-color: #090b0e;
-  color: #e6edf3;
+  background-color: var(--paper-canvas);
+  color: var(--ink-primary);
   overflow-x: hidden;
   scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.22) transparent;
+  scrollbar-color: rgba(17, 20, 24, 0.2) transparent;
 }
 
 .tabular-nums {
@@ -28,64 +37,64 @@ body {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 20px;
+  height: 22px;
   background: transparent;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
-.turnback-scrubber:focus {
-  outline: none;
+.turnback-scrubber:focus-visible {
+  outline: 2px solid #0369a1;
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 .turnback-scrubber::-webkit-slider-runnable-track {
   height: 4px;
-  border-radius: 9999px;
+  border-radius: 2px;
   background: transparent;
 }
 
 .turnback-scrubber::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  height: 14px;
-  width: 14px;
+  height: 16px;
+  width: 10px;
   margin-top: -6px;
-  border-radius: 9999px;
-  background: #38bdf8;
-  border: 2px solid #090b0e;
-  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.6);
-  transition:
-    transform 150ms ease,
-    box-shadow 150ms ease;
+  border-radius: 2px;
+  background: #111418;
+  border: 1.5px solid #faf9f5;
+  box-shadow: 0 1px 4px rgba(17, 20, 24, 0.28);
+  transition: transform 140ms ease;
 }
 
 .turnback-scrubber:hover::-webkit-slider-thumb {
-  transform: scale(1.12);
-  box-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
+  transform: scaleY(1.15);
 }
 
 .turnback-scrubber::-moz-range-track {
   height: 4px;
-  border-radius: 9999px;
+  border-radius: 2px;
   background: transparent;
 }
 
 .turnback-scrubber::-moz-range-thumb {
-  height: 14px;
-  width: 14px;
-  border-radius: 9999px;
-  background: #38bdf8;
-  border: 2px solid #090b0e;
-  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.6);
+  height: 16px;
+  width: 10px;
+  border-radius: 2px;
+  background: #111418;
+  border: 1.5px solid #faf9f5;
+  box-shadow: 0 1px 4px rgba(17, 20, 24, 0.28);
 }
 
-@keyframes alpinePulse {
+@keyframes alpineMarkerBeat {
   0%,
   100% {
-    opacity: 0.9;
+    opacity: 0.75;
     transform: scale(1);
   }
   50% {
-    opacity: 0.35;
+    opacity: 0.25;
     transform: scale(1.45);
   }
 }
@@ -93,5 +102,11 @@ body {
 .alpine-node-pulse {
   transform-box: fill-box;
   transform-origin: center;
-  animation: alpinePulse 2s ease-in-out infinite;
+  animation: alpineMarkerBeat 2.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alpine-node-pulse {
+    animation: none;
+  }
 }

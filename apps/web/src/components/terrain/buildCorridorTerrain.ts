@@ -3,10 +3,10 @@ import * as THREE from 'three';
 import { MAX_WORLD_HEIGHT, WORLD_DEPTH, WORLD_WIDTH } from './terrainAtmosphere';
 
 export const VERDICT_HEX_NUM: Record<Verdict, number> = {
-  GO: 0x10b981,
-  CAUTION: 0xf59e0b,
-  '4X4_ONLY': 0xf97316,
-  DO_NOT_CROSS: 0xef4444,
+  GO: 0x15803d,
+  CAUTION: 0xd97706,
+  '4X4_ONLY': 0xc2410c,
+  DO_NOT_CROSS: 0xb91c1c,
 };
 
 export interface ElevationBounds {
@@ -27,6 +27,7 @@ export interface CorridorTerrainData {
   terrainGeometry: THREE.BufferGeometry;
   wireframeGeometry: THREE.BufferGeometry;
   roadGeometry: THREE.TubeGeometry;
+  roadCasingGeometry: THREE.TubeGeometry;
   checkpointPositions: CheckpointWorldPos[];
 }
 
@@ -84,24 +85,38 @@ export function updateTerrainSnowcapColors(
 ): void {
   const pos = terrainGeometry.attributes['position'] as THREE.BufferAttribute;
   const colorAttr = terrainGeometry.attributes['color'] as THREE.BufferAttribute;
-  const valleyColor = new THREE.Color(0x0f141b);
-  const slateColor = new THREE.Color(0x212b38);
-  const frostLineColor = new THREE.Color(0x6c86a3);
-  const snowcapColor = new THREE.Color(0xdbe6f2);
+  const valleyColor = new THREE.Color(0x8e8878);
+  const limestoneColor = new THREE.Color(0xbcb5a4);
+  const ridgeStoneColor = new THREE.Color(0xd2ccc0);
+  const frostTint = new THREE.Color(0xe3edf5);
+  const snowWhite = new THREE.Color(0xf9fbfd);
+  const contourInk = new THREE.Color(0x464239);
   const tmp = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
     const vy = pos.getY(i);
     const hRatio = Math.max(0, Math.min(1, vy / (MAX_WORLD_HEIGHT * 1.12)));
-    tmp.lerpColors(valleyColor, slateColor, Math.min(1, hRatio / 0.68));
+
+    if (hRatio < 0.52) {
+      tmp.lerpColors(valleyColor, limestoneColor, hRatio / 0.52);
+    } else {
+      tmp.lerpColors(limestoneColor, ridgeStoneColor, (hRatio - 0.52) / 0.48);
+    }
 
     const aboveFreeze = vy - freezingWorldY;
-    if (aboveFreeze > -0.2) {
-      const frostBlend = THREE.MathUtils.smoothstep(aboveFreeze, -0.2, 0.55);
-      const peakBlend = THREE.MathUtils.smoothstep(aboveFreeze, 0.45, 2.4);
-      tmp.lerp(frostLineColor, frostBlend * 0.78);
-      tmp.lerp(snowcapColor, peakBlend * 0.68);
+    if (aboveFreeze > -0.18) {
+      const frostBlend = THREE.MathUtils.smoothstep(aboveFreeze, -0.18, 0.55);
+      const peakBlend = THREE.MathUtils.smoothstep(aboveFreeze, 0.35, 2.0);
+      tmp.lerp(frostTint, frostBlend * 0.72);
+      tmp.lerp(snowWhite, peakBlend * 0.76);
     }
+
+    // Subtle topographic contour ink bands every ~0.68 world units.
+    const contourFrac = Math.abs(((vy / 0.68) % 1) - 0.5);
+    if (contourFrac < 0.05) {
+      tmp.lerp(contourInk, 0.19);
+    }
+
     colorAttr.setXYZ(i, tmp.r, tmp.g, tmp.b);
   }
   colorAttr.needsUpdate = true;
@@ -126,14 +141,22 @@ export function buildCorridorTerrain(
     const roadY = elevationToWorldY(sampleSplineElevation(xNorm, checkpoints, maxDistKm), bounds);
     const centerZ = roadZAtNormX(xNorm);
     const lateralDist = Math.abs(vz - centerZ);
-    const valleyMask = THREE.MathUtils.smoothstep(lateralDist, 0.45, 5.4);
-    const backSlopeBias = vz < centerZ ? 1.25 : 0.65;
+    const valleyMask = THREE.MathUtils.smoothstep(lateralDist, 0.48, 5.4);
+    const backSlopeBias = vz < centerZ ? 1.28 : 0.62;
     const ridgeGain =
       valleyMask *
       backSlopeBias *
-      (1.45 + 1.1 * Math.abs(pseudoNoise(vx * 0.55, vz * 0.55)) + xNorm * 0.9);
-    const detail = valleyMask * pseudoNoise(vx * 1.1, vz * 1.1) * 0.35;
-    pos.setY(i, Math.max(0.04, roadY - 0.1 + ridgeGain + detail));
+      (1.42 + 1.12 * Math.abs(pseudoNoise(vx * 0.55, vz * 0.55)) + xNorm * 0.75);
+    const detail = valleyMask * pseudoNoise(vx * 1.1, vz * 1.1) * 0.34;
+    // Feather outer edges down gently so the maquette sits cleanly on the paper stage.
+    const edgeX = Math.min(xNorm, 1 - xNorm);
+    const edgeZ = Math.min(
+      (vz + WORLD_DEPTH / 2) / WORLD_DEPTH,
+      (WORLD_DEPTH / 2 - vz) / WORLD_DEPTH,
+    );
+    const edgeFeather = THREE.MathUtils.smoothstep(Math.min(edgeX * 1.8, edgeZ * 1.9), 0, 0.14);
+    const sculpted = Math.max(0.08, roadY - 0.1 + ridgeGain + detail);
+    pos.setY(i, sculpted * (0.35 + 0.65 * edgeFeather));
   }
 
   terrainGeometry.setAttribute(
@@ -150,19 +173,14 @@ export function buildCorridorTerrain(
     roadSamples.push(
       new THREE.Vector3(
         xNorm * WORLD_WIDTH - WORLD_WIDTH / 2,
-        elevationToWorldY(elevM, bounds) + 0.06,
+        elevationToWorldY(elevM, bounds) + 0.08,
         roadZAtNormX(xNorm),
       ),
     );
   }
-
-  const roadGeometry = new THREE.TubeGeometry(
-    new THREE.CatmullRomCurve3(roadSamples),
-    96,
-    0.11,
-    8,
-    false,
-  );
+  const roadCurve = new THREE.CatmullRomCurve3(roadSamples);
+  const roadCasingGeometry = new THREE.TubeGeometry(roadCurve, 96, 0.145, 8, false);
+  const roadGeometry = new THREE.TubeGeometry(roadCurve, 96, 0.105, 8, false);
   const roadPos = roadGeometry.attributes['position'] as THREE.BufferAttribute;
   roadGeometry.setAttribute(
     'color',
@@ -174,7 +192,7 @@ export function buildCorridorTerrain(
     return {
       checkpointId: cp.id,
       x: xNorm * WORLD_WIDTH - WORLD_WIDTH / 2,
-      y: elevationToWorldY(cp.elevationM, bounds) + 0.06,
+      y: elevationToWorldY(cp.elevationM, bounds) + 0.08,
       z: roadZAtNormX(xNorm),
     };
   });
@@ -184,6 +202,7 @@ export function buildCorridorTerrain(
     terrainGeometry,
     wireframeGeometry: terrainGeometry.clone(),
     roadGeometry,
+    roadCasingGeometry,
     checkpointPositions,
   };
 }
@@ -210,7 +229,7 @@ export function updateRoadRibbonColors(
   for (let i = 0; i < pos.count; i++) {
     const vx = pos.getX(i);
     if (stops.length === 0) {
-      tmp.setHex(0x10b981);
+      tmp.setHex(0x15803d);
     } else if (vx <= stops[0]!.x) {
       tmp.copy(stops[0]!.color);
     } else if (vx >= stops[stops.length - 1]!.x) {

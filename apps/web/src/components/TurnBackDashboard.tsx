@@ -1,16 +1,16 @@
 'use client';
 
-import { AlertCircle, RefreshCw } from 'lucide-react';
+import { AlertCircle, History, RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { UI_COPY } from '../lib/i18n';
 import { downloadPocketCard } from '../lib/pocketCard';
 import type { CameraPreset } from '../lib/types';
 import { useTurnBackController } from '../lib/useTurnBackController';
-import { FloatingControlsHud } from './FloatingControlsHud';
-import { FloatingVerdictHud } from './FloatingVerdictHud';
 import { TelemetryRail } from './TelemetryRail';
 import { TimeScrubberDock } from './TimeScrubberDock';
 import { TopNavBar } from './TopNavBar';
+import { TripControlsBar } from './TripControlsBar';
+import { VerdictStrip } from './VerdictStrip';
 import { StageView } from './terrain/StageView';
 
 export function TurnBackDashboard() {
@@ -54,39 +54,50 @@ export function TurnBackDashboard() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#090B0E] text-slate-100 lg:h-screen lg:overflow-hidden">
+    <div className="flex min-h-screen flex-col bg-[#F4F2EC] text-[#111418] lg:h-screen lg:overflow-hidden">
       <TopNavBar
         corridors={c.corridors}
         corridorSummaries={c.corridorSummaries}
         selectedCorridorId={c.selectedCorridorId}
-        onSelectCorridor={c.handleSelectCorridor}
+        customRoute={c.customRoute}
         demoMode={c.demoMode}
-        onSelectMode={c.handleSelectMode}
         lang={c.lang}
-        onToggleLang={c.setLang}
         isOffline={c.isOffline}
-        hasOfflineCache={c.hasOfflineCache}
+        isPlanning={c.loading}
         canDownloadCard={Boolean(c.evaluation)}
+        onSelectCorridor={c.handleSelectCorridor}
+        onSelectMode={c.handleSelectMode}
+        onToggleLang={c.setLang}
+        onPlanCustomRoute={c.handlePlanCustomRoute}
         onDownloadCard={() => {
-          if (c.evaluation) {
-            downloadPocketCard(c.activeCorridor, c.evaluation, c.lang);
-          }
+          if (c.evaluation) downloadPocketCard(c.activeCorridor, c.evaluation, c.lang);
         }}
       />
 
+      {c.demoMode === 'dec6_replay' ? (
+        <div className="border-b border-[#B45309]/30 bg-[#FCF3E6] px-4 py-1.5 text-center text-[11.5px] font-medium text-[#7C3A05]">
+          <History className="mr-1.5 inline h-3.5 w-3.5 align-[-2px]" aria-hidden="true" />
+          Historical Case Study · Dec 6, 2026 Atal Tunnel Black-Ice Event (not live weather)
+        </div>
+      ) : c.demoMode === 'barrier_demo' ? (
+        <div className="border-b border-[#B45309]/30 bg-[#FCF3E6] px-4 py-1.5 text-center text-[11.5px] font-medium text-[#7C3A05]">
+          Sample Police Barrier Loaded · Local checkpoint restrictions supersede forecasts
+        </div>
+      ) : null}
+
       {c.errorMsg && !c.evaluation ? (
         <main className="mx-auto flex w-full max-w-2xl flex-1 items-center justify-center p-6">
-          <div className="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-200">
+          <div className="flex w-full flex-wrap items-center justify-between gap-3 rounded-md border border-[#B91C1C]/35 bg-[#FDECEC] p-4 text-sm text-[#7F1D1D]">
             <div className="flex items-center gap-2">
-              <AlertCircle className="h-5 w-5 text-red-400" />
+              <AlertCircle className="h-5 w-5 text-[#B91C1C]" aria-hidden="true" />
               <span>{c.errorMsg}</span>
             </div>
             <button
               type="button"
               onClick={() => void c.loadEvaluation()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-red-400/50 bg-red-500/20 px-3 py-1.5 text-xs font-semibold"
+              className="inline-flex items-center gap-1.5 rounded border border-[#B91C1C]/40 bg-[#FAF9F5] px-3 py-1.5 text-xs font-semibold text-[#B91C1C]"
             >
-              <RefreshCw className="h-3.5 w-3.5" />
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               Retry
             </button>
           </div>
@@ -95,37 +106,37 @@ export function TurnBackDashboard() {
 
       {c.loading && !c.evaluation ? (
         <main className="grid flex-1 grid-cols-1 lg:grid-cols-12">
-          <div className="h-[360px] animate-pulse bg-[#090B0E] lg:col-span-8 lg:h-[calc(100vh-92px)]" />
-          <div className="h-[360px] animate-pulse border-t border-white/[0.08] bg-[#0D1117] lg:col-span-4 lg:h-[calc(100vh-92px)] lg:border-t-0 lg:border-l" />
+          <div className="h-[360px] animate-pulse bg-[#ECE9E0] lg:col-span-8 lg:h-full" />
+          <div className="h-[360px] animate-pulse border-t border-[#111418]/12 bg-[#FAF9F5] lg:col-span-4 lg:h-full lg:border-t-0 lg:border-l" />
         </main>
       ) : null}
 
       {c.evaluation && activeSlot ? (
         <main className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col lg:min-h-0 lg:flex-row lg:overflow-hidden">
-          <div className="flex flex-col lg:h-full lg:min-h-0 lg:w-[65%] lg:flex-1">
-            <div className="space-y-2.5 border-b border-white/[0.08] bg-[#090B0E] p-3 lg:hidden">
-              <FloatingVerdictHud
-                corridor={c.activeCorridor}
-                evaluation={c.evaluation}
-                lang={c.lang}
-              />
-              <FloatingControlsHud
-                vehicle={c.vehicle}
-                onChangeVehicle={c.setVehicle}
-                snowChains={c.snowChains}
-                onToggleChains={c.setSnowChains}
-                departHour={c.departHour}
-                onChangeDepartHour={c.setDepartHour}
-                viewMode={viewMode}
-                onChangeViewMode={setViewMode}
-                cameraPreset={cameraPreset}
-                onSelectCameraPreset={handleSelectCameraPreset}
-                onResetView={handleResetView}
-                lang={c.lang}
-              />
-            </div>
+          <div className="flex flex-col lg:h-full lg:min-h-0 lg:w-[66%] lg:flex-1">
+            <VerdictStrip
+              corridor={c.activeCorridor}
+              evaluation={c.evaluation}
+              customRoute={c.customRoute}
+              lang={c.lang}
+            />
 
-            <div className="relative h-[280px] w-full overflow-hidden bg-[#090B0E] lg:h-full lg:flex-1">
+            <TripControlsBar
+              vehicle={c.vehicle}
+              onChangeVehicle={c.setVehicle}
+              snowChains={c.snowChains}
+              onToggleChains={c.setSnowChains}
+              departHour={c.departHour}
+              onChangeDepartHour={c.setDepartHour}
+              viewMode={viewMode}
+              onChangeViewMode={setViewMode}
+              cameraPreset={cameraPreset}
+              onSelectCameraPreset={handleSelectCameraPreset}
+              onResetView={handleResetView}
+              lang={c.lang}
+            />
+
+            <div className="relative h-[280px] w-full overflow-hidden bg-[#F4F2EC] lg:h-auto lg:min-h-[240px] lg:flex-1">
               <StageView
                 corridor={c.activeCorridor}
                 activeSlot={activeSlot}
@@ -142,64 +153,26 @@ export function TurnBackDashboard() {
                 resetSignal={resetSignal}
                 lang={c.lang}
               />
-
-              <FloatingVerdictHud
-                corridor={c.activeCorridor}
-                evaluation={c.evaluation}
-                lang={c.lang}
-                className="pointer-events-auto absolute left-4 top-4 z-10 hidden max-w-[375px] lg:block"
-              />
-
-              <FloatingControlsHud
-                vehicle={c.vehicle}
-                onChangeVehicle={c.setVehicle}
-                snowChains={c.snowChains}
-                onToggleChains={c.setSnowChains}
-                departHour={c.departHour}
-                onChangeDepartHour={c.setDepartHour}
-                viewMode={viewMode}
-                onChangeViewMode={setViewMode}
-                cameraPreset={cameraPreset}
-                onSelectCameraPreset={handleSelectCameraPreset}
-                onResetView={handleResetView}
-                lang={c.lang}
-                className="pointer-events-auto absolute right-4 top-4 z-10 hidden max-w-[460px] lg:flex"
-              />
-
-              <TimeScrubberDock
-                corridor={c.activeCorridor}
-                timeline={c.evaluation.hourlyTimeline}
-                selectedHourIdx={clampedHourIdx}
-                onChangeHourIdx={handleScrubHour}
-                selectedCheckpointId={c.selectedCheckpointId}
-                onSelectCheckpoint={c.setSelectedCheckpointId}
-                turnBackTimeIst={c.evaluation.turnBackTimeIst}
-                isPlaying={c.isPlaying}
-                onTogglePlay={() => c.setIsPlaying((p) => !p)}
-                lang={c.lang}
-                className="pointer-events-auto absolute inset-x-4 bottom-4 z-10 hidden lg:block"
-              />
             </div>
 
-            <div className="border-t border-white/[0.08] bg-[#090B0E] p-3 lg:hidden">
-              <TimeScrubberDock
-                corridor={c.activeCorridor}
-                timeline={c.evaluation.hourlyTimeline}
-                selectedHourIdx={clampedHourIdx}
-                onChangeHourIdx={handleScrubHour}
-                selectedCheckpointId={c.selectedCheckpointId}
-                onSelectCheckpoint={c.setSelectedCheckpointId}
-                turnBackTimeIst={c.evaluation.turnBackTimeIst}
-                isPlaying={c.isPlaying}
-                onTogglePlay={() => c.setIsPlaying((p) => !p)}
-                lang={c.lang}
-              />
-            </div>
+            <TimeScrubberDock
+              corridor={c.activeCorridor}
+              timeline={c.evaluation.hourlyTimeline}
+              selectedHourIdx={clampedHourIdx}
+              onChangeHourIdx={handleScrubHour}
+              selectedCheckpointId={c.selectedCheckpointId}
+              onSelectCheckpoint={c.setSelectedCheckpointId}
+              turnBackTimeIst={c.evaluation.turnBackTimeIst}
+              isPlaying={c.isPlaying}
+              onTogglePlay={() => c.setIsPlaying((p) => !p)}
+              lang={c.lang}
+            />
           </div>
 
-          <div className="lg:h-full lg:min-h-0 lg:w-[35%] lg:max-w-[520px] lg:shrink-0">
+          <div className="lg:h-full lg:min-h-0 lg:w-[34%] lg:max-w-[490px] lg:shrink-0">
             <TelemetryRail
               corridor={c.activeCorridor}
+              customRoute={c.customRoute}
               evaluation={c.evaluation}
               activeSlot={activeSlot}
               selectedCheckpointId={c.selectedCheckpointId}
@@ -211,6 +184,9 @@ export function TurnBackDashboard() {
               lastIdempotencyKey={c.lastIdempotencyKey}
               lastSubmitFeedback={c.lastSubmitFeedback}
               isSubmittingReport={c.isSubmittingReport}
+              onLoadBarrierDemo={() =>
+                c.handleSelectMode(c.demoMode === 'barrier_demo' ? 'live' : 'barrier_demo')
+              }
               onSubmitReport={c.handleSubmitReport}
               onAdvisorTelemetry={(endpoint, latencyMs, audit) =>
                 c.setTelemetry((prev) => ({
@@ -231,14 +207,15 @@ export function TurnBackDashboard() {
         </main>
       ) : null}
 
-      <footer className="border-t border-white/[0.08] bg-[#090B0E] px-4 py-2 text-[11px] text-slate-400">
+      <footer className="border-t border-[#111418]/12 bg-[#F4F2EC] px-4 py-1.5 text-[10.5px] text-[#5A6068] sm:px-5">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2">
-          <span>{copy.footerDisclaimer}</span>
+          <span>
+            Weather by Open-Meteo (CC BY 4.0) · Terrain by Copernicus DEM GLO-90 · Meteorological
+            risk estimate, not an asphalt sensor. Local police barriers supersede.
+          </span>
           {c.evaluation ? (
-            <span className="inline-flex items-center gap-1.5 font-mono tabular-nums text-[11px] text-slate-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              {copy.updatedAgo(c.evaluation.dataFreshness.ageMinutes)} ·{' '}
-              {c.evaluation.meta.storageBackend}
+            <span className="font-mono text-[10.5px] text-[#474D54] tabular-nums">
+              {copy.updatedAgo(c.evaluation.dataFreshness.ageMinutes)}
             </span>
           ) : null}
         </div>

@@ -47,16 +47,14 @@ export function StageView({
   useEffect(() => {
     const supported = detectWebGLSupport();
     setWebglReady(supported);
-    if (!supported) {
-      onForce2D();
-    }
+    if (!supported) onForce2D();
   }, [onForce2D]);
 
   const bounds = computeElevationBounds(corridor);
 
   if (viewMode === '2d' || webglReady === false) {
     return (
-      <div className="flex h-full w-full items-center justify-center bg-[#090B0E] p-3 sm:px-6 lg:pt-36 lg:pb-28">
+      <div className="flex h-full w-full items-center justify-center bg-[#F4F2EC] p-3 sm:px-6 sm:py-4">
         <div className="w-full max-w-4xl">
           <ElevationSvgChart
             corridor={corridor}
@@ -82,7 +80,7 @@ export function StageView({
   }
 
   if (webglReady === null) {
-    return <div className="h-full w-full animate-pulse bg-[#090B0E]" />;
+    return <div className="h-full w-full animate-pulse bg-[#ECE9E0]" />;
   }
 
   return (

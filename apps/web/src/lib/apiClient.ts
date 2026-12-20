@@ -1,4 +1,12 @@
-import type { ReportType, VehicleClass } from '@turnback/contracts';
+import type {
+  CorridorDefinition,
+  CustomRoutePlanRequest,
+  CustomRoutePlanResponse,
+  EvaluationResult,
+  PlaceSuggestion,
+  ReportType,
+  VehicleClass,
+} from '@turnback/contracts';
 import type {
   Advise503Response,
   AdvisorApiResponse,
@@ -26,9 +34,7 @@ export class ApiHttpError extends Error {
 }
 
 export function saveEvaluationToCache(corridorId: string, data: EvaluateApiResponse): void {
-  if (typeof window === 'undefined') {
-    return;
-  }
+  if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(`${CACHE_PREFIX}${corridorId}`, JSON.stringify(data));
   } catch {
@@ -37,9 +43,7 @@ export function saveEvaluationToCache(corridorId: string, data: EvaluateApiRespo
 }
 
 export function loadEvaluationFromCache(corridorId: string): EvaluateApiResponse | null {
-  if (typeof window === 'undefined') {
-    return null;
-  }
+  if (typeof window === 'undefined') return null;
   try {
     const raw = window.localStorage.getItem(`${CACHE_PREFIX}${corridorId}`);
     return raw ? (JSON.parse(raw) as EvaluateApiResponse) : null;
@@ -60,6 +64,32 @@ export async function fetchCorridors(): Promise<{
     throw new ApiHttpError(res.status, payload.message ?? 'Failed to load corridors', payload);
   }
   return { corridors: payload.corridors, latencyMs };
+}
+
+export async function searchPlacesApi(query: string): Promise<PlaceSuggestion[]> {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) return [];
+  const res = await fetch(`${API_BASE_URL}/places/search?q=${encodeURIComponent(trimmed)}`);
+  if (!res.ok) return [];
+  const payload = (await res.json()) as { results?: PlaceSuggestion[] };
+  return Array.isArray(payload.results) ? payload.results : [];
+}
+
+export async function planCustomRouteApi(
+  req: CustomRoutePlanRequest,
+): Promise<{ data: CustomRoutePlanResponse; latencyMs: number }> {
+  const started = performance.now();
+  const res = await fetch(`${API_BASE_URL}/routes/plan`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(req),
+  });
+  const latencyMs = Math.max(1, Math.round(performance.now() - started));
+  const payload = (await res.json()) as CustomRoutePlanResponse & { message?: string };
+  if (!res.ok) {
+    throw new ApiHttpError(res.status, payload.message ?? 'Custom route planning failed', payload);
+  }
+  return { data: payload, latencyMs };
 }
 
 export async function fetchCorridorEvaluation(params: {
@@ -130,7 +160,7 @@ export function buildReportFeedback(res: {
     ? ('200 DUPLICATE_IGNORED' as const)
     : ('201 CREATED' as const);
   const feedback = res.data.duplicateIgnored
-    ? `HTTP 200 DUPLICATE_IGNORED (${res.key.slice(0, 16)}...) — preserved`
+    ? `HTTP 200 DUPLICATE_IGNORED (${res.key.slice(0, 16)}…) — original preserved`
     : `HTTP 201 CREATED (${res.data.report.reportId.slice(0, 14)})`;
   return {
     feedback,
@@ -181,43 +211,42 @@ export async function requestAdvisor(params: {
   departHourIst: string;
   question: string;
   mode: DemoMode;
+  customPayload?: { corridor: CorridorDefinition; evaluation: EvaluationResult };
 }): Promise<AdvisorResult> {
   const started = performance.now();
+  const isCustom = Boolean(params.customPayload);
+  const url = isCustom
+    ? `${API_BASE_URL}/routes/advise`
+    : `${API_BASE_URL}/corridors/${encodeURIComponent(params.corridorId)}/advise`;
   const apiMode =
     params.mode === 'barrier_demo'
       ? 'BARRIER_DEMO'
       : params.mode === 'dec6_replay'
         ? 'DEC6_REPLAY'
         : 'LIVE';
-  const res = await fetch(
-    `${API_BASE_URL}/corridors/${encodeURIComponent(params.corridorId)}/advise`,
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
+  const body = isCustom
+    ? {
+        question: params.question,
+        corridor: params.customPayload!.corridor,
+        evaluation: params.customPayload!.evaluation,
+      }
+    : {
         corridorId: params.corridorId,
         vehicle: params.vehicle,
         snowChains: params.snowChains,
         departHourIst: params.departHourIst,
         question: params.question,
         mode: apiMode,
-      }),
-    },
-  );
+      };
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
   const latencyMs = Math.max(1, Math.round(performance.now() - started));
   const raw = (await res.json()) as AdvisorApiResponse | Advise503Response;
   if (res.ok) {
-    return {
-      statusCode: res.status,
-      latencyMs,
-      ok: true,
-      data: raw as AdvisorApiResponse,
-    };
+    return { statusCode: res.status, latencyMs, ok: true, data: raw as AdvisorApiResponse };
   }
-  return {
-    statusCode: res.status,
-    latencyMs,
-    ok: false,
-    error: raw as Advise503Response,
-  };
+  return { statusCode: res.status, latencyMs, ok: false, error: raw as Advise503Response };
 }

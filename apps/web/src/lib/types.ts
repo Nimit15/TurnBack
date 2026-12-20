@@ -5,11 +5,23 @@ import type {
   DecayedFieldReport,
   EvaluationResult,
   FieldReport,
+  PlaceSuggestion,
+  RoutingSource,
   SafeAlternative,
   StorageBackend,
   SurfaceHazard,
   Verdict,
 } from '@turnback/contracts';
+
+export interface CustomRouteState {
+  origin: PlaceSuggestion;
+  destination: PlaceSuggestion;
+  corridor: CorridorDefinition;
+  routingSource: RoutingSource;
+  totalDistanceKm: number;
+  estimatedClearMinutes: number;
+  sampledPointCount: number;
+}
 
 export type DemoMode = 'live' | 'dec6_replay' | 'barrier_demo';
 export type Language = 'en' | 'hi';

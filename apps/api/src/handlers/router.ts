@@ -1,5 +1,10 @@
 import { handleAdvise } from './adviseHandler.js';
 import { handleEvaluateCorridor, handleListCorridors } from './corridorsHandler.js';
+import {
+  handleAdviseCustomRoute,
+  handlePlanCustomRoute,
+  handleSearchPlaces,
+} from './customRouteHandler.js';
 import { handleHealth } from './healthHandler.js';
 import { handleCreateReport, handleListReports } from './reportsHandler.js';
 import { errorResponse, type ApiDependencies, type ApiRequest, type ApiResponse } from './types.js';
@@ -13,6 +18,18 @@ export async function handleApiRequest(
 
   if (method === 'GET' && path === '/health') {
     return handleHealth(deps);
+  }
+
+  if (method === 'GET' && path === '/places/search') {
+    return handleSearchPlaces(req, deps);
+  }
+
+  if (method === 'POST' && path === '/routes/plan') {
+    return handlePlanCustomRoute(req, deps);
+  }
+
+  if (method === 'POST' && path === '/routes/advise') {
+    return handleAdviseCustomRoute(req, deps);
   }
 
   if (method === 'GET' && path === '/corridors') {

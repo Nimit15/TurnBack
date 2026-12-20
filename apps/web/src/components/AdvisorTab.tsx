@@ -1,15 +1,17 @@
 'use client';
 
-import type { VehicleClass } from '@turnback/contracts';
-import { Bot, CheckCircle2, Cpu, ShieldAlert, Sparkles } from 'lucide-react';
-import { useState } from 'react';
+import type { CorridorDefinition, EvaluationResult, VehicleClass } from '@turnback/contracts';
+import { ArrowUpRight, CheckCircle2, Loader2, ShieldAlert } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { requestAdvisor } from '../lib/apiClient';
 import { UI_COPY } from '../lib/i18n';
 import type { AdvisorMode, AdvisorResult, CedarAuditEntry, DemoMode, Language } from '../lib/types';
 import { CedarPolicyCards } from './CedarPolicyCards';
 
 interface AdvisorTabProps {
-  corridorId: string;
+  corridor: CorridorDefinition;
+  evaluation: EvaluationResult;
+  isCustomRoute: boolean;
   vehicle: VehicleClass;
   snowChains: boolean;
   departHourIst: string;
@@ -26,21 +28,10 @@ interface AdvisorTabProps {
   ) => void;
 }
 
-const QUICK_PROMPTS: Record<Language, readonly string[]> = {
-  en: [
-    'Can I drive my 2WD hatchback to Sissu at 4 PM?',
-    'Where is the safest snow stop for my car?',
-    'Why is black ice peaking after sunset?',
-  ],
-  hi: [
-    'क्या मैं शाम 4 बजे अपनी 2WD कार से सिस्सू जा सकता हूँ?',
-    'मेरी कार के लिए सबसे सुरक्षित स्नो स्टॉप कौन सा है?',
-    'सूर्यास्त के बाद ब्लैक-आइस जोखिम क्यों बढ़ता है?',
-  ],
-};
-
 export function AdvisorTab({
-  corridorId,
+  corridor,
+  evaluation,
+  isCustomRoute,
   vehicle,
   snowChains,
   departHourIst,
@@ -49,10 +40,32 @@ export function AdvisorTab({
   onTelemetry,
 }: AdvisorTabProps) {
   const copy = UI_COPY[lang];
-  const prompts = QUICK_PROMPTS[lang];
+  const destName = corridor.checkpoints[corridor.checkpoints.length - 1]?.name ?? 'the pass';
+
+  const prompts = useMemo<readonly string[]>(() => {
+    const vehicleText =
+      vehicle === '2WD_HATCH' ? '2WD hatchback' : vehicle === '2WD_SUV' ? '2WD SUV' : '4×4';
+    return lang === 'hi'
+      ? [
+          `क्या मैं शाम 4 बजे अपनी ${vehicleText} से ${destName} जा सकता हूँ?`,
+          'मेरी कार के लिए सबसे सुरक्षित स्नो स्टॉप कौन सा है?',
+          'सूर्यास्त के बाद ब्लैक-आइस जोखिम क्यों बढ़ता है?',
+        ]
+      : [
+          `Can I drive my ${vehicleText} to ${destName} at 4 PM?`,
+          'Where is the safest stop before ice forms?',
+          'Do I need snow chains on this route?',
+        ];
+  }, [lang, vehicle, destName]);
+
   const [question, setQuestion] = useState<string>(prompts[0]!);
   const [loading, setLoading] = useState(false);
   const [lastResult, setLastResult] = useState<AdvisorResult | null>(null);
+
+  useEffect(() => {
+    setQuestion(prompts[0]!);
+    setLastResult(null);
+  }, [corridor.id, prompts]);
 
   const ask = async (promptText: string) => {
     const trimmed = promptText.trim();
@@ -60,12 +73,13 @@ export function AdvisorTab({
     setLoading(true);
     try {
       const res = await requestAdvisor({
-        corridorId,
+        corridorId: corridor.id,
         vehicle,
         snowChains,
         departHourIst,
         question: trimmed,
         mode,
+        ...(isCustomRoute ? { customPayload: { corridor, evaluation } } : {}),
       });
       setLastResult(res);
       const auditPayload =
@@ -82,7 +96,11 @@ export function AdvisorTab({
                 engineLabel: 'AWS Strands + Cedar (Fail-Closed 503)',
               }
             : undefined;
-      onTelemetry(`POST /corridors/${corridorId}/advise`, res.latencyMs, auditPayload);
+      onTelemetry(
+        isCustomRoute ? 'POST /routes/advise' : `POST /corridors/${corridor.id}/advise`,
+        res.latencyMs,
+        auditPayload,
+      );
     } finally {
       setLoading(false);
     }
@@ -93,34 +111,27 @@ export function AdvisorTab({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-sky-400/25 bg-sky-500/10 px-2.5 py-1.5 text-[10px]">
-        <span className="inline-flex items-center gap-1.5 font-semibold text-sky-200">
-          <Cpu className="h-3.5 w-3.5 text-sky-300" />
-          AWS Strands Agents SDK v1.29
-        </span>
-        <span className="font-mono text-emerald-300">Cedar Guardrail · Fail-Closed</span>
+      <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-[#5A6068]">
+        <span className="font-medium text-[#111418]">Policy-Checked Safety Advisor</span>
+        <span className="font-mono text-[10px] text-[#0369A1]">Cedar Gate · Fail-Closed</span>
       </div>
 
       <div className="space-y-1.5">
-        <div className="text-[11px] font-medium text-slate-400">
-          {lang === 'hi' ? 'त्वरित प्रश्न' : 'Quick Prompts'}
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {prompts.map((chip) => (
-            <button
-              key={chip}
-              type="button"
-              onClick={() => {
-                setQuestion(chip);
-                void ask(chip);
-              }}
-              className="rounded-md border border-white/[0.08] bg-[#090B0E] px-2.5 py-1 text-left text-[11px] text-slate-300 transition hover:border-sky-400/50 hover:text-sky-200"
-            >
-              <Sparkles className="mr-1 inline h-3 w-3 text-sky-400" />
-              {chip}
-            </button>
-          ))}
-        </div>
+        {prompts.map((chip) => (
+          <button
+            key={chip}
+            type="button"
+            disabled={loading}
+            onClick={() => {
+              setQuestion(chip);
+              void ask(chip);
+            }}
+            className="flex w-full items-center justify-between gap-2 rounded border border-[#111418]/12 bg-[#F4F2EC] px-2.5 py-1.5 text-left text-[11.5px] text-[#111418] transition-colors hover:border-[#111418]/30 hover:bg-[#ECE9E0] focus-visible:ring-2 focus-visible:ring-[#0369A1] focus-visible:outline-none disabled:opacity-60"
+          >
+            <span className="min-w-0 truncate">{chip}</span>
+            <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#5A6068]" aria-hidden="true" />
+          </button>
+        ))}
       </div>
 
       <form
@@ -128,57 +139,57 @@ export function AdvisorTab({
           e.preventDefault();
           void ask(question);
         }}
-        className="flex gap-2"
+        className="flex gap-1.5"
       >
+        <label htmlFor="advisor-question-input" className="sr-only">
+          Ask safety advisor
+        </label>
         <input
+          id="advisor-question-input"
+          name="question"
           type="text"
+          autoComplete="off"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder={copy.advisorInputPlaceholder}
-          className="min-w-0 flex-1 rounded-md border border-white/[0.1] bg-[#090B0E] px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-400/60 focus:outline-none"
+          className="min-w-0 flex-1 rounded border border-[#111418]/18 bg-[#FAF9F5] px-2.5 py-1.5 text-xs text-[#111418] placeholder:text-[#5A6068] focus-visible:border-[#0369A1] focus-visible:ring-2 focus-visible:ring-[#0369A1]/20 focus-visible:outline-none"
         />
         <button
           type="submit"
           disabled={loading}
-          className="inline-flex shrink-0 items-center gap-1 rounded-md bg-sky-400 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-300 disabled:opacity-50"
+          className="inline-flex shrink-0 items-center gap-1 rounded bg-[#111418] px-3 py-1.5 text-xs font-semibold text-[#FAF9F5] transition-colors hover:bg-[#232931] focus-visible:ring-2 focus-visible:ring-[#0369A1] focus-visible:outline-none disabled:opacity-50"
         >
-          <Bot className="h-3.5 w-3.5" />
+          {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
           {copy.advisorAskBtn}
         </button>
       </form>
 
       {data ? (
-        <div className="space-y-2.5 rounded-lg border border-white/[0.1] bg-[#090B0E] p-3 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-1.5">
-            <span className="font-mono rounded border border-sky-400/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-200">
-              {data.advisorMode}
+        <div className="space-y-2.5 border-t border-[#111418]/12 pt-3 text-xs">
+          <p className="leading-relaxed text-[#111418]">{data.advice}</p>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10.5px] text-[#474D54] tabular-nums">
+            <span>
+              Verdict: <strong className="text-[#111418]">{data.referencedVerdict}</strong> ·
+              Turn-Back:{' '}
+              <strong className="text-[#111418]">
+                {data.referencedTurnBackTimeIst
+                  ? `${data.referencedTurnBackTimeIst.slice(11, 16)} IST`
+                  : 'DO NOT PROCEED'}
+              </strong>
             </span>
-            <span className="font-mono text-[10px] text-slate-400">{data.modelId}</span>
-          </div>
-
-          {data.notice ? (
-            <div className="rounded border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
-              {data.notice}
-            </div>
-          ) : null}
-
-          <p className="leading-relaxed text-slate-200">{data.advice}</p>
-
-          <div className="font-mono tabular-nums rounded border border-white/[0.08] bg-[#0D1117] px-2.5 py-1.5 text-[11px] text-slate-200">
-            Verdict: <strong>{data.referencedVerdict}</strong> · Turn-Back:{' '}
-            <strong>
-              {data.referencedTurnBackTimeIst
-                ? `${data.referencedTurnBackTimeIst.slice(11, 16)} IST`
-                : 'DO NOT PROCEED'}
-            </strong>
+            <span>{data.advisorMode}</span>
           </div>
 
           {data.safeAlternative ? (
-            <div className="flex items-center gap-1.5 rounded border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-emerald-200">
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+            <div className="flex items-center gap-1.5 rounded border border-[#15803D]/30 bg-[#EBF5EE] px-2.5 py-1.5 text-[11px] text-[#113A20]">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#15803D]" aria-hidden="true" />
               <span>
                 Safe Snow Point: <strong>{data.safeAlternative.checkpointName}</strong> (
-                {data.safeAlternative.elevationM}m)
+                <span className="font-mono tabular-nums">
+                  {data.safeAlternative.elevationM.toLocaleString()}m
+                </span>
+                )
               </span>
             </div>
           ) : null}
@@ -188,16 +199,20 @@ export function AdvisorTab({
             fallbackVehicle={vehicle}
             fallbackVerdict={data.referencedVerdict}
           />
+
+          {data.notice ? (
+            <p className="text-[10.5px] leading-snug text-[#5A6068]">{data.notice}</p>
+          ) : null}
         </div>
       ) : null}
 
       {errPayload ? (
-        <div className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
-          <div className="flex items-center gap-1.5 font-bold text-amber-200">
-            <ShieldAlert className="h-4 w-4 shrink-0 text-amber-400" />
+        <div className="space-y-2 border-t border-[#B45309]/30 pt-3 text-xs">
+          <div className="flex items-center gap-1.5 font-semibold text-[#9A4A06]">
+            <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>HTTP {lastResult?.statusCode} · Fail-Closed Safety Guardrail</span>
           </div>
-          <p className="text-[11px] text-amber-100/90">{errPayload.message}</p>
+          <p className="text-[11px] text-[#474D54]">{errPayload.message}</p>
           <CedarPolicyCards
             entries={errPayload.cedarAuditTrace}
             fallbackVehicle={vehicle}

@@ -1,4 +1,5 @@
 export * from './corridors.js';
+export * from './customCorridorBuilder.js';
 export * from './openMeteoParser.js';
 export * from './blackIceEngine.js';
 export * from './reportDecay.js';

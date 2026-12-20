@@ -78,16 +78,17 @@ export function buildPassSceneObjects(params: {
     initH,
   } = params;
   const scene = new THREE.Scene();
-  const fog = new THREE.FogExp2(0x090b0e, 0.028);
+  scene.background = new THREE.Color(0xf4f2ec);
+  const fog = new THREE.FogExp2(0xf4f2ec, 0.017);
   scene.fog = fog;
   addAlpineLights(scene);
 
-  const camera = new THREE.PerspectiveCamera(42, initW / initH, 0.1, 100);
+  const camera = new THREE.PerspectiveCamera(40, initW / initH, 0.1, 100);
   const target = new THREE.Vector3(0, DEFAULT_TARGET_Y, 0);
   const orbit: OrbitControllerState = {
     theta: DEFAULT_THETA,
     phi: DEFAULT_PHI,
-    radius: initW < 520 ? DEFAULT_RADIUS + 4.0 : DEFAULT_RADIUS,
+    radius: initW < 520 ? DEFAULT_RADIUS + 4.2 : DEFAULT_RADIUS + 0.8,
     dragging: false,
     userInteracted: false,
     goalTheta: null,
@@ -103,29 +104,39 @@ export function buildPassSceneObjects(params: {
   scene.add(
     new THREE.Mesh(
       built.terrainGeometry,
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.08 }),
+      new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.96,
+        metalness: 0.02,
+      }),
     ),
   );
   const wireMesh = new THREE.Mesh(
     built.wireframeGeometry,
     new THREE.MeshBasicMaterial({
-      color: 0x64748b,
+      color: 0x3b3730,
       wireframe: true,
       transparent: true,
-      opacity: 0.07,
+      opacity: 0.024,
     }),
   );
   wireMesh.position.y = 0.015;
   scene.add(wireMesh);
 
+  // Subtle dark hairline casing beneath the matte-enamel highway ribbon for snow contrast.
+  const casingMesh = new THREE.Mesh(
+    built.roadCasingGeometry,
+    new THREE.MeshBasicMaterial({ color: 0x111418, transparent: true, opacity: 0.45 }),
+  );
+  casingMesh.position.y = -0.02;
+  scene.add(casingMesh);
+
   const roadMesh = new THREE.Mesh(
     built.roadGeometry,
     new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.35,
-      metalness: 0.15,
-      emissive: new THREE.Color(0x111827),
-      emissiveIntensity: 0.4,
+      roughness: 0.55,
+      metalness: 0.05,
     }),
   );
   updateRoadRibbonColors(built.roadGeometry, corridor, activeSlot);
@@ -135,7 +146,7 @@ export function buildPassSceneObjects(params: {
   freezingGroup.position.y = initialFreezeY;
   scene.add(freezingGroup);
 
-  const snowPoints = buildSnowParticles(420);
+  const snowPoints = buildSnowParticles(360);
   scene.add(snowPoints);
   const beacons = createBeaconMeshes(scene, built.checkpointPositions);
   const halo = createTurnBackHalo(scene);
@@ -155,8 +166,8 @@ export function buildPassSceneObjects(params: {
     haloHardStop: tb.isHardStop,
     targetFreezingY: initialFreezeY,
     lastSnowcapY: initialFreezeY,
-    targetSnowOpacity: maxSnowfallCm > 0 ? Math.min(0.88, 0.28 + maxSnowfallCm * 0.35) : 0,
-    targetFogDensity: 0.026,
+    targetSnowOpacity: maxSnowfallCm > 0 ? Math.min(0.85, 0.28 + maxSnowfallCm * 0.3) : 0,
+    targetFogDensity: 0.017,
     stormIntensity: maxSnowfallCm > 0 ? Math.min(1, maxSnowfallCm / 2.5) : 0,
     orbit,
     checkpointPositions: built.checkpointPositions,
@@ -191,7 +202,7 @@ export function stepTerrainFrame(params: {
   } = params;
   const { orbit } = state;
 
-  if (!orbit.dragging && !orbit.userInteracted && orbit.goalTheta === null) orbit.theta += 0.0005;
+  if (!orbit.dragging && !orbit.userInteracted && orbit.goalTheta === null) orbit.theta += 0.00035;
   const easeField = (cur: number, goal: number | null, eps: number): [number, number | null] => {
     if (goal === null) return [cur, null];
     const next = cur + (goal - cur) * 0.09;
@@ -211,7 +222,7 @@ export function stepTerrainFrame(params: {
   snowMat.opacity += (state.targetSnowOpacity - snowMat.opacity) * 0.08;
   if (snowMat.opacity > 0.02) {
     const snowPos = snowPoints.geometry.attributes['position'] as THREE.BufferAttribute;
-    const fallSpeed = 0.024 + state.stormIntensity * 0.042;
+    const fallSpeed = 0.024 + state.stormIntensity * 0.04;
     const driftX = state.stormIntensity * 0.014;
     for (let i = 0; i < snowPos.count; i++) {
       const sy = snowPos.getY(i) - fallSpeed;
@@ -239,9 +250,9 @@ export function stepTerrainFrame(params: {
       el.style.opacity = '0';
       continue;
     }
-    const halfW = Math.max(56, el.offsetWidth / 2 + 12);
+    const halfW = Math.max(58, el.offsetWidth / 2 + 12);
     const sx = Math.max(halfW, Math.min(cw - halfW, (projVec.x * 0.5 + 0.5) * cw));
-    const sy = Math.max(36, Math.min(ch - 16, (-projVec.y * 0.5 + 0.5) * ch));
+    const sy = Math.max(28, Math.min(ch - 14, (-projVec.y * 0.5 + 0.5) * ch));
     el.style.opacity = '1';
     el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -100%)`;
   }

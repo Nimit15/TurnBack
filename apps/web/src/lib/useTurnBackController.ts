@@ -1,6 +1,11 @@
 'use client';
 
-import type { CorridorDefinition, ReportType, VehicleClass } from '@turnback/contracts';
+import type {
+  CorridorDefinition,
+  PlaceSuggestion,
+  ReportType,
+  VehicleClass,
+} from '@turnback/contracts';
 import { CORRIDORS } from '@turnback/core';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -10,12 +15,14 @@ import {
   fetchCorridorEvaluation,
   fetchCorridors,
   loadEvaluationFromCache,
+  planCustomRouteApi,
   submitFieldReport,
 } from '../lib/apiClient';
 import { getDefaultCheckpointId } from '../lib/tripQueryParams';
 import {
   INITIAL_INSPECTOR_TELEMETRY,
   type CorridorSummaryItem,
+  type CustomRouteState,
   type DemoMode,
   type EvaluateApiResponse,
   type InspectorTelemetry,
@@ -27,6 +34,7 @@ export function useTurnBackController() {
   const corridors: readonly CorridorDefinition[] = CORRIDORS;
   const [corridorSummaries, setCorridorSummaries] = useState<readonly CorridorSummaryItem[]>([]);
   const [selectedCorridorId, setSelectedCorridorId] = useState<string>(corridors[0]!.id);
+  const [customRoute, setCustomRoute] = useState<CustomRouteState | null>(null);
   const [demoMode, setDemoMode] = useState<DemoMode>('live');
   const [lang, setLang] = useState<Language>('en');
   const [vehicle, setVehicle] = useState<VehicleClass>('2WD_HATCH');
@@ -66,11 +74,76 @@ export function useTurnBackController() {
   });
 
   const activeCorridor = useMemo(
-    () => corridors.find((c) => c.id === selectedCorridorId) ?? corridors[0]!,
-    [corridors, selectedCorridorId],
+    () =>
+      customRoute?.corridor ?? corridors.find((c) => c.id === selectedCorridorId) ?? corridors[0]!,
+    [customRoute, corridors, selectedCorridorId],
+  );
+
+  const loadCustomEvaluation = useCallback(
+    async (origin: PlaceSuggestion, destination: PlaceSuggestion, selectSummit = false) => {
+      setLoading(true);
+      setErrorMsg(null);
+      try {
+        const hourInt = Math.max(6, Math.min(22, Number(departHour.slice(0, 2)) || 9));
+        const { data, latencyMs } = await planCustomRouteApi({
+          origin,
+          destination,
+          vehicle,
+          snowChains,
+          departHourIst: hourInt,
+        });
+        setCustomRoute({
+          origin,
+          destination,
+          corridor: data.corridor,
+          routingSource: data.routingSource,
+          totalDistanceKm: data.totalDistanceKm,
+          estimatedClearMinutes: data.estimatedClearMinutes,
+          sampledPointCount: data.sampledPointCount,
+        });
+        const adapted: EvaluateApiResponse = {
+          ...data.evaluation,
+          ...(data.telemetryByCheckpoint
+            ? { telemetryByCheckpoint: data.telemetryByCheckpoint }
+            : {}),
+          meta: {
+            storageBackend: 'LOCAL_DEV',
+            cacheAgeMinutes: 0,
+            requestDurationMs: latencyMs,
+            mode: 'live',
+          },
+        };
+        setEvaluation(adapted);
+        setIsOffline(false);
+        setHasOfflineCache(true);
+        setTelemetry((p) => ({
+          ...p,
+          lastEndpoint: `POST /routes/plan (${data.routingSource})`,
+          lastLatencyMs: latencyMs,
+          cacheAgeMinutes: 0,
+        }));
+        const idx = adapted.hourlyTimeline.findIndex((s) => s.timeIst.endsWith(departHour));
+        if (idx >= 0) setSelectedHourIdx(idx);
+        if (selectSummit) {
+          const summit =
+            data.corridor.checkpoints.find((c) => c.id === 'cp-summit') ??
+            data.corridor.checkpoints[data.corridor.checkpoints.length - 1];
+          if (summit) setSelectedCheckpointId(summit.id);
+        }
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : 'Could not evaluate custom route');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [vehicle, snowChains, departHour],
   );
 
   const loadEvaluation = useCallback(async () => {
+    if (customRoute) {
+      await loadCustomEvaluation(customRoute.origin, customRoute.destination, false);
+      return;
+    }
     setLoading(true);
     setErrorMsg(null);
     try {
@@ -107,7 +180,15 @@ export function useTurnBackController() {
     } finally {
       setLoading(false);
     }
-  }, [selectedCorridorId, vehicle, snowChains, departHour, demoMode]);
+  }, [
+    customRoute,
+    loadCustomEvaluation,
+    selectedCorridorId,
+    vehicle,
+    snowChains,
+    departHour,
+    demoMode,
+  ]);
 
   useEffect(() => {
     if (urlHydrated) void loadEvaluation();
@@ -133,13 +214,21 @@ export function useTurnBackController() {
   });
 
   const handleSelectCorridor = (id: string) => {
+    setCustomRoute(null);
     setSelectedCorridorId(id);
     if (demoMode !== 'live' && id !== 'manali-sissu') setDemoMode('live');
     setSelectedCheckpointId(getDefaultCheckpointId(corridors, id));
     setLastSubmitFeedback(null);
   };
 
+  const handlePlanCustomRoute = async (origin: PlaceSuggestion, destination: PlaceSuggestion) => {
+    setDemoMode('live');
+    setLastSubmitFeedback(null);
+    await loadCustomEvaluation(origin, destination, true);
+  };
+
   const handleSelectMode = (mode: DemoMode) => {
+    setCustomRoute(null);
     setDemoMode(mode);
     if (mode !== 'live') {
       setSelectedCorridorId('manali-sissu');
@@ -154,30 +243,26 @@ export function useTurnBackController() {
     note: string;
     idempotencyKey?: string;
   }) => {
+    const targetId = customRoute ? selectedCorridorId : activeCorridor.id;
     const key =
       input.idempotencyKey ??
-      `tb-${selectedCorridorId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      `tb-${targetId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     setIsSubmittingReport(true);
     try {
       const res = await submitFieldReport({
-        corridorId: selectedCorridorId,
+        corridorId: targetId,
         ...input,
         idempotencyKey: key,
       });
       setLastIdempotencyKey(key);
-      const { feedback, endpoint, latencyMs, storageBackend, lastReportAction } =
-        buildReportFeedback({
-          ...res,
-          key,
-          corridorId: selectedCorridorId,
-        });
-      setLastSubmitFeedback(feedback);
+      const fb = buildReportFeedback({ ...res, key, corridorId: targetId });
+      setLastSubmitFeedback(fb.feedback);
       setTelemetry((p) => ({
         ...p,
-        lastEndpoint: endpoint,
-        lastLatencyMs: latencyMs,
-        storageBackend,
-        lastReportAction,
+        lastEndpoint: fb.endpoint,
+        lastLatencyMs: fb.latencyMs,
+        storageBackend: fb.storageBackend,
+        lastReportAction: fb.lastReportAction,
       }));
       await loadEvaluation();
     } catch (err) {
@@ -193,6 +278,7 @@ export function useTurnBackController() {
     corridors,
     corridorSummaries,
     activeCorridor,
+    customRoute,
     selectedCorridorId,
     demoMode,
     lang,
@@ -221,6 +307,7 @@ export function useTurnBackController() {
     setTelemetry,
     loadEvaluation,
     handleSelectCorridor,
+    handlePlanCustomRoute,
     handleSelectMode,
     handleSubmitReport,
   };
