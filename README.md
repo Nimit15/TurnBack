@@ -2,6 +2,7 @@
 
 **TurnBack** is an elevation-aware Himalayan winter pass black-ice risk engine and **Safe Turn-Back Clock** planner for self-drive travelers (`2WD Hatchback/Sedan`, `2WD SUV`, `4×4 / AWD`, and optional snow chains). It evaluates any custom `From → To` mountain drive alongside 5 curated Indian Himalayan corridors (22 checkpoints), renders an interactive 3D architectural topographic maquette with a live `0°C` freezing plane, and enforces safety guardrails with **AWS Strands Agents SDK** and **AWS Cedar**.
 
+- **Live App:** https://turnback-app.vercel.app/
 - **Demo Video:** `[Add YouTube URL <3:00]`
 - **Architecture:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - **Deployment Guide:** [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
