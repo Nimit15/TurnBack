@@ -140,7 +140,7 @@ export function RouteSearchBar({
         <div className="flex min-w-0 flex-1 items-center gap-1.5 px-2.5">
           <MapPin className="h-3.5 w-3.5 shrink-0 text-[#5A6068]" aria-hidden="true" />
           <label htmlFor="route-origin-input" className="sr-only">
-            Origin town or city
+            {lang === 'hi' ? 'शुरुआती शहर' : 'Origin city'}
           </label>
           <input
             id="route-origin-input"
@@ -154,14 +154,20 @@ export function RouteSearchBar({
               setOriginPlace(null);
               setActiveField('origin');
             }}
-            placeholder={isCustomActive && customOriginName ? customOriginName : 'From (Srinagar)…'}
+            placeholder={
+              isCustomActive && customOriginName
+                ? customOriginName
+                : lang === 'hi'
+                  ? 'शुरुआती शहर…'
+                  : 'Origin city…'
+            }
             className="w-full min-w-0 bg-transparent text-xs font-medium text-[#111418] placeholder:text-[#5A6068] focus:outline-none"
           />
         </div>
         <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#5A6068]" aria-hidden="true" />
         <div className="flex min-w-0 flex-1 items-center gap-1.5 px-2.5">
           <label htmlFor="route-dest-input" className="sr-only">
-            Destination town or pass
+            {lang === 'hi' ? 'गंतव्य दर्रा' : 'Destination pass'}
           </label>
           <input
             id="route-dest-input"
@@ -175,7 +181,13 @@ export function RouteSearchBar({
               setDestPlace(null);
               setActiveField('dest');
             }}
-            placeholder={isCustomActive && customDestName ? customDestName : 'To (Gulmarg)…'}
+            placeholder={
+              isCustomActive && customDestName
+                ? customDestName
+                : lang === 'hi'
+                  ? 'गंतव्य दर्रा…'
+                  : 'Destination pass…'
+            }
             className="w-full min-w-0 bg-transparent text-xs font-medium text-[#111418] placeholder:text-[#5A6068] focus:outline-none"
           />
         </div>

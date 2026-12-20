@@ -101,6 +101,16 @@ export function TopNavBar({
           <button
             type="button"
             onClick={() => onSelectMode(isReplay ? 'live' : 'dec6_replay')}
+            aria-label={
+              isReplay ? (lang === 'hi' ? 'लाइव देखें' : 'Exit Replay') : copy.modes.dec6_replay
+            }
+            title={
+              isReplay
+                ? lang === 'hi'
+                  ? 'लाइव मौसम पर लौटें'
+                  : 'Return to live weather'
+                : copy.modes.dec6_replay
+            }
             className={`hidden h-8 items-center gap-1 rounded border px-2.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-[#0369A1] focus-visible:outline-none md:inline-flex ${
               isReplay
                 ? 'border-[#B45309]/50 bg-[#FCF3E6] text-[#7C3A05]'
@@ -148,6 +158,7 @@ export function TopNavBar({
             type="button"
             onClick={handleCopyLink}
             aria-label={copied ? copy.linkCopied : copy.copyLink}
+            title={copied ? copy.linkCopied : copy.copyLink}
             className="inline-flex h-8 items-center gap-1 rounded border border-[#111418]/14 bg-[#FAF9F5] px-2 text-xs font-medium text-[#474D54] transition-colors hover:border-[#111418]/30 hover:text-[#111418] focus-visible:ring-2 focus-visible:ring-[#0369A1] focus-visible:outline-none"
           >
             {copied ? (
@@ -165,6 +176,7 @@ export function TopNavBar({
             disabled={!canDownloadCard}
             onClick={onDownloadCard}
             aria-label={copy.downloadCard}
+            title={copy.downloadCard}
             className="inline-flex h-8 items-center gap-1 rounded border border-[#111418]/14 bg-[#FAF9F5] px-2 text-xs font-medium text-[#111418] transition-colors hover:border-[#111418]/35 focus-visible:ring-2 focus-visible:ring-[#0369A1] focus-visible:outline-none disabled:opacity-40"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
