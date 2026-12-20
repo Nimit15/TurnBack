@@ -60,4 +60,5 @@ Standard consumer apps fail mountain drivers in two ways:
 
 - **Google Antigravity:** Used for repository scaffolding, autonomous TypeScript/Next.js/AWS CDK implementation, Vitest test execution, Browser Subagent QA, and verification tooling.
 - **Gemini:** Used for problem research, deterministic physics/architecture design, specification writing, and code review.
+- **ChatGPT Codex:** Used on an earlier `README.md` revision (`bb6d2d2`) and walkthrough check against the source.
 - **Open-Source Libraries:** Declared in `package.json` and workspace manifests (`@strands-agents/sdk`, `@cedar-policy/cedar-wasm`, `three`, `next`, `zod`, `aws-cdk-lib`).

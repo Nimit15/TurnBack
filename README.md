@@ -198,6 +198,7 @@ Verified baseline on `main`:
 
 - **Google Antigravity:** Used for repository scaffolding, autonomous TypeScript/Next.js/AWS CDK implementation, Vitest test execution, Browser Subagent UI verification, and verification scripting.
 - **Gemini:** Used for problem research, physics and architecture specification, prompt engineering, and code review.
+- **ChatGPT Codex:** Used on an earlier `README.md` revision (`bb6d2d2`) and walkthrough check against the source.
 - **Open-Source Packages:** Full dependency list is declared in [`package.json`](package.json) and workspace manifests, including `@strands-agents/sdk`, `@cedar-policy/cedar-wasm`, `three`, `next`, `zod`, and `aws-cdk-lib`.
 
 ---
