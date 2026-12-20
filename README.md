@@ -3,10 +3,10 @@
 **TurnBack** is an elevation-aware Himalayan winter pass black-ice risk engine and **Safe Turn-Back Clock** planner for self-drive travelers (`2WD Hatchback/Sedan`, `2WD SUV`, `4×4 / AWD`, and optional snow chains). It evaluates any custom `From → To` mountain drive alongside 5 curated Indian Himalayan corridors (22 checkpoints), renders an interactive 3D architectural topographic maquette with a live `0°C` freezing plane, and enforces safety guardrails with **AWS Strands Agents SDK** and **AWS Cedar**.
 
 - **Live App:** https://turnback-app.vercel.app/
-- **Demo Video:** `[Add YouTube URL <3:00]`
+- **Demo Video:** `[Add YouTube URL]`
 - **Architecture:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - **Deployment Guide:** [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
-- **Submission Kit:** [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) · [docs/SUBMISSION_WRITEUP.md](docs/SUBMISSION_WRITEUP.md) · [docs/BUILDER_CENTER_POST.md](docs/BUILDER_CENTER_POST.md)
+- **Design Decisions:** [docs/DECISIONS.md](docs/DECISIONS.md)
 
 ![TurnBack Desktop — Manali–Atal Tunnel–Sissu Dec 6 Replay with 3D limestone-clay topographic maquette, 0°C freezing plane, Heatmap Scrubber, and live AWS Cedar FORBID card](docs/screenshots/turnback-desktop.png)
 
@@ -60,7 +60,7 @@ TurnBack answers one concrete operational question: **What is the latest time (I
 
 TurnBack pairs an active **AWS Open-Source** runtime (requiring zero AWS credentials) with a deploy-ready **AWS CDK v2** cloud stack.
 
-### 1. Active Runtime (Winter Hacks AWS Open-Source Track)
+### 1. Active Runtime (AWS Open-Source Stack)
 
 - **AWS Strands Agents SDK (`@strands-agents/sdk` v1.29.0):** Runs the driver advisor (`packages/advisor/src/turnbackAdvisor.ts`) with provider-agnostic model routing (`GoogleModel` via `GEMINI_API_KEY` or `OpenAIModel` via `OPENAI_API_KEY` / optional `OPENAI_BASE_URL`).
 - **AWS Cedar Policy Engine (`@cedar-policy/cedar-wasm` v4.16.0):** Evaluates [`policies/turnback.cedar`](policies/turnback.cedar) fail-closed inside a Strands `BeforeToolCallEvent` hook (`packages/advisor/src/cedarGate.ts`), guarding both `recommend_crossing` and `recommend_safe_alternative` across curated passes and custom routes (`/api/corridors/:id/advise` and `/api/routes/advise`).
@@ -194,12 +194,9 @@ Verified baseline on `main`:
 
 ---
 
-## AI Tool Disclosure (Winter Hacks Rulebook Section 03)
+## Acknowledgments
 
-- **Google Antigravity:** Used for repository scaffolding, autonomous TypeScript/Next.js/AWS CDK implementation, Vitest test execution, Browser Subagent UI verification, and verification scripting.
-- **Gemini:** Used for problem research, physics and architecture specification, prompt engineering, and code review.
-- **ChatGPT Codex:** Used on an earlier `README.md` revision (`bb6d2d2`) and walkthrough check against the source.
-- **Open-Source Packages:** Full dependency list is declared in [`package.json`](package.json) and workspace manifests, including `@strands-agents/sdk`, `@cedar-policy/cedar-wasm`, `three`, `next`, `zod`, and `aws-cdk-lib`.
+Built with coding assistance from Google Antigravity and Gemini.
 
 ---
 
